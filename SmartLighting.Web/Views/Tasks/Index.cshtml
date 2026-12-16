@@ -1,0 +1,27 @@
+@model TaskList
+@{ ViewData["Title"]="Мої завдання"; }
+<h1>Мої завдання</h1>
+<nav class="tabs" aria-label="Мої завдання">
+@foreach(var (key,name) in new[]{("active","Активні"),("waiting","Очікують перевірки"),("done","Завершені")})
+{
+    <a asp-action="Index" asp-route-filter="@key" asp-route-search="@Model.Search" aria-current="@(Model.Filter==key?"page":null)">@name</a>
+}
+    <a asp-controller="Maintenance" asp-action="Index">Мої роботи</a>
+</nav>
+@if(!Model.Ready){ <partial name="Unavailable" /> }
+else
+{
+<section class="surface">
+    @await Html.PartialAsync("_RepairList",(Model.Search,Model.Filter,Model.Page,Model.Items.Count>20))
+    @if (Model.Items.Count==0){<p>Завдань за цими умовами немає. Перевірте пошук або виберіть інший розділ.</p>}
+    @foreach(var job in Model.Items.Take(20))
+    {
+        var i=job.Incident;
+        <a class="case-row" asp-action="Details" asp-route-id="@job.AssignmentId">
+            <div><strong>№@job.AssignmentId · @i.Device.DeviceCode</strong><div>@i.Description</div></div>
+            <span class="status">@(job.CancelledAt!=null?"Скасовано":RepairRules.Status(i,job))</span>
+            <small>@KyivTime.Local(job.AssignedAt).ToString("dd.MM.yyyy HH:mm") ›</small>
+        </a>
+    }
+</section>
+}

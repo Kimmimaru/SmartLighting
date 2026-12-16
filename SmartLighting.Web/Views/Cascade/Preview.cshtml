@@ -1,0 +1,47 @@
+@using SmartLighting.Application.Cascades
+@model CascadePlan
+@{
+    var r=Model.Request;
+    var label=r.Restore?"Відновити":"Деактивувати";
+    var title=Model.Tree.FirstOrDefault(i=>i.Item.Key==r.Root)?.Item.Name;
+    var changes=Model.Tree.Where(b=>b.Change).Select(b=>b.Item).ToList();
+    var same=Model.Related.Concat(Model.Tree.Where(b=>!b.Change).Select(b=>b.Item)).DistinctBy(i=>i.Key).ToList();
+    var sources=(ViewData["Sources"] as List<Source> ?? []).Where(s=>s.Owner==r.Root).ToList();
+    ViewData["Title"]=label;
+}
+<section data-review class="paper p-3">
+    <h2>@label · @r.Root «@title»?</h2>
+    @if(r.Restore)
+    {
+        <p>Операція №@r.SourceId · @KyivTime.Local(Model.SourceTime)?.ToString("dd.MM.yyyy HH:mm:ss") за Києвом. Відновлюється весь підтверджений склад.</p>
+        @if(sources.Count>1){
+            <details><summary>Інші операції</summary>
+            @foreach(var op in sources.Where(x=>x.Id!=r.SourceId)){
+                <a class="d-block" data-plan asp-action="Preview" asp-route-kind="@r.Root.Kind" asp-route-id="@r.Root.Id"
+                   asp-route-mode="Restore" asp-route-sourceId="@op.Id">№@op.Id · @KyivTime.Local(op.At).ToString("dd.MM.yyyy HH:mm:ss")</a>
+            }</details>
+        }
+    }
+    @if(changes.Count>1){
+        <p>Разом із вибраним записом змінять стан @string.Join(", ",changes.Where(x=>x.Key!=r.Root).GroupBy(x=>x.Key.Title).Select(g=>$"{g.Key.ToLowerInvariant()} — {g.Count()}")).</p>
+    }
+    @if(Model.Lamps.Count+Model.Sensors.Count>0)
+    {
+        <p>@(r.Restore?"Нові періоди прив’язок":"Закриття чинних прив’язок") · @string.Join(", ",new[]{Model.Lamps.Count>0?$"світильники — {Model.Lamps.Count}":null,Model.Sensors.Count>0?$"датчики — {Model.Sensors.Count}":null}.Where(x=>x!=null))</p>
+    }
+    @if(same.Count>0){<p>Без змін · @string.Join(", ",same.GroupBy(i=>i.Key.Title).Select(g=>$"{g.Key} — {g.Count()}"))</p>}
+    <details>
+        <summary>Показати деталі</summary>
+        @foreach(var i in changes){<div>@i.Key · @i.Name</div>}
+        @foreach(var l in Model.Lamps){<div>Прив’язка №@l.Id · світильник №@l.Lamp · контролер №@l.Controller</div>}
+        @foreach(var l in Model.Sensors){<div>Прив’язка №@l.Id · датчик №@l.Sensor · світильник №@l.Lamp</div>}
+        @foreach(var i in same){<div>Без змін · @i.Key · @i.Name · @(i.Active?"активний":"неактивний")</div>}
+    </details>
+    @if(changes.Any(i=>i.Key.Kind=="Controller")){
+        <p class="alert alert-warning">@(r.Restore?"Відкликаний ключ залишиться недійсним. Видайте новий ключ для підключення.":"Доступ контролера буде відкликано. Попередній ключ втратить чинність.")</p>
+    }
+    <p>Історія збережеться. Деактивація в реєстрі не вимикає освітлення фізично.</p>
+    @foreach(var reason in Model.Blockers){<p role="alert" class="alert alert-warning">@reason</p>}
+    @if(Model.Blockers.Count>0){<p>Перевірте історію, стан пов’язаного обладнання й завершення команд. Потім оновіть перегляд.</p>}
+    @await Html.PartialAsync("_PlanForm",(r.Root.Kind,r.Root.Id.ToString(),Model.Stamp,label,r.Mode,r.SourceId,Model.Blockers.Count!=0))
+</section>

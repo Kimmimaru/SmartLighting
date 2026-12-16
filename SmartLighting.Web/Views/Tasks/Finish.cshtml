@@ -1,0 +1,18 @@
+@model FinishForm
+@{
+    var job=(SmartLighting.Domain.Entities.IncidentAssignment)ViewData["Job"]!;
+    ViewData["Title"]="Виконана робота";
+}
+<section class="surface mx-auto" style="max-width:760px">
+    <h1>Виконана робота</h1>
+    <p>Завдання №@job.AssignmentId · @job.Incident.Device.DeviceCode · @job.Incident.Description</p>
+    <form asp-action="Finish" asp-route-id="@job.AssignmentId" method="post" class="d-grid gap-3">
+        <div asp-validation-summary="All" class="text-danger"></div>
+        <label>Вид роботи<input asp-for="WorkType" class="form-control" maxlength="100" required /><span asp-validation-for="WorkType"></span></label>
+        <label>Виконані дії<textarea asp-for="Description" class="form-control" rows="3" maxlength="2000" required></textarea><span asp-validation-for="Description"></span></label>
+        <label>Результат<textarea asp-for="Result" class="form-control" maxlength="1000" required></textarea><span asp-validation-for="Result"></span></label>
+        <label>Час виконання за Києвом<input asp-for="Performed" type="datetime-local" asp-format="{0:yyyy-MM-ddTHH:mm:ss.fff}" step="0.001" class="form-control" required /><span asp-validation-for="Performed"></span></label>
+        <p class="alert alert-info">Запис завершує вашу роботу. Справність визначається за сигналами контролера.</p>
+        <div class="actions"><a class="btn btn-outline-secondary" asp-action="Details" asp-route-id="@job.AssignmentId">Скасувати</a><button class="btn btn-primary">Зареєструвати роботу</button></div>
+    </form>
+</section>

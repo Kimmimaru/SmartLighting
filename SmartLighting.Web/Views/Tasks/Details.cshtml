@@ -1,0 +1,34 @@
+@model TaskCard
+@{
+    var job=Model.Job;
+    var i=job.Incident;
+    ViewData["Title"]=$"Завдання №{job.AssignmentId}";
+}
+<div class="page-head"><h1>@ViewData["Title"]</h1><a asp-action="Index">Мої завдання</a></div>
+<section class="surface">
+    <div class="page-head">
+        <h2>@i.Device.DeviceCode · @i.Description</h2>
+        <span class="status">@(job.CancelledAt!=null?"Скасовано":RepairRules.Status(i,job))</span>
+    </div>
+    <p>Пристрій №@i.DeviceId · @RepairRules.Severity(i.Severity)</p>
+    <partial name="_EquipmentLocation" model="Model.Location" />
+    <p>На час призначення · диспетчер @Model.Dispatcher → виконавець @Model.Technician · @KyivTime.Local(job.AssignedAt).ToString("dd.MM.yyyy HH:mm")</p>
+    <p class="small text-muted">Диспетчер зараз · @Model.CurrentDispatcher</p>
+    <p class="alert alert-secondary"><strong>Коментар диспетчера</strong><br />@(job.Comment ?? "Без коментаря")</p>
+    @if(job.CancelledAt!=null){<p>Причина скасування — @job.CancelReason</p>}
+    else if(job.Work!=null){
+        <p>На час роботи · @Model.Worker · @KyivTime.Local(job.Work.PerformedAt).ToString("dd.MM.yyyy HH:mm")</p>
+        <p class="small">@Model.WorkLocation?.Historical</p>
+        @if(job.Work.UpdatedAt.HasValue){<small>Показано виправлений запис</small>}
+        <p><strong>@job.Work.WorkType</strong> · @job.Work.Description</p><p>@job.Work.Result</p>}
+    else if(i.ResolvedAt!=null){<p class="alert alert-info">Відновлення вже підтверджено. Зареєструйте роботу лише якщо ви справді її виконали.</p>}
+    <div class="actions">
+        <a class="btn btn-outline-primary" asp-controller="Events" asp-action="Details" asp-route-id="@i.IncidentId">Подія №@i.IncidentId</a>
+        <a class="btn btn-outline-secondary" asp-controller="Operations" asp-action="Index" asp-route-lamp="@Model.Location.CurrentLampId">@(Model.Location.CurrentLampId == null ? "Карта міста" : "На карту")</a>
+        <a asp-controller="Maintenance" asp-action="Index">Мої роботи</a>
+        @if(RepairRules.Active(job) && Model.Test)
+        {
+            <a class="btn btn-primary ms-auto" asp-action="Finish" asp-route-id="@job.AssignmentId">@(i.ResolvedAt==null?"Позначити як виправлену":"Зареєструвати виконану роботу")</a>
+        }
+    </div>
+</section>

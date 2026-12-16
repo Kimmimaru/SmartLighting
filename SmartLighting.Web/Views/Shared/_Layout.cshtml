@@ -1,0 +1,97 @@
+@using System.Security.Claims
+@inject SmartLighting.Infrastructure.Lighting.LiveService Live
+@inject SmartLighting.Infrastructure.Data.SmartLightingDbContext Db
+@inject Microsoft.AspNetCore.Identity.UserManager<SmartLighting.Infrastructure.Identity.ApplicationUser> People
+@using Microsoft.EntityFrameworkCore
+@{
+    var nav = new Navigation(User);
+    var signed = User.Identity?.IsAuthenticated == true;
+    var section = ViewContext.RouteData.Values["controller"]?.ToString();
+    var action = ViewContext.RouteData.Values["action"]?.ToString();
+    var active = section switch {
+        "Operations" when action is "Keys" or "Key" => "Equipment",
+        "EquipmentAdmin" or "Assignments" or "Replacements" or "SensorAssignments" or "Cascade" => "Equipment",
+        "Maintenance" => "Tasks",
+        _ => section
+    };
+    var test = signed && await Live.IsTest();
+    var person = signed ? await People.GetUserAsync(User) : null;
+    if (nav.Combined && nav.Allows(section) && Context.Response.StatusCode == 200 && Context.Request.Method == "GET")
+        Context.Response.Cookies.Append(nav.Cookie, section!, new CookieOptions { HttpOnly=true, Secure=true, SameSite=SameSiteMode.Lax, MaxAge=TimeSpan.FromDays(90) });
+    var success = new[]{"Success","Saved","AssignmentSuccess","ControllerReplacementSuccess","CascadeSuccess"}
+        .Select(key => TempData[key] as string).FirstOrDefault(x => x != null);
+    var back = Context.Request.Query["back"].ToString();
+}
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>@ViewData["Title"] · SmartLighting</title>
+    <link rel="icon" href="~/streetlight.svg" />
+    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/SmartLighting.Web.styles.css" asp-append-version="true" />
+    @await RenderSectionAsync("Styles", required: false)
+</head>
+<body>
+<header>
+<nav class="navbar navbar-dark navbar-expand-xl shell" aria-label="Головне меню">
+    <a href="/" class="navbar-brand"><img src="~/streetlight.svg" width="36" height="36" alt="">SmartLighting</a>
+    @if (signed)
+    {
+        <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navigation" aria-controls="navigation" aria-expanded="false" aria-label="Меню"><span class="navbar-toggler-icon"></span></button>
+        <div class="collapse navbar-collapse" id="navigation">
+            <ul class="navbar-nav me-auto">
+            @foreach (var (target, label) in new[]{("Equipment","Обладнання"),("Operations","Карта"),("Events","Події"),("Reports","Звіти"),("Tasks","Мої завдання")})
+            {
+                if (!nav.Allows(target)) continue;
+                <li><a class="nav-link" aria-current="@(active==target?"page":null)" asp-controller="@target" asp-action="Index">@label
+                @if (target == "Events")
+                { <span class="counter" id="open-count" title="Відкриті без підтвердження">@await Db.Incidents.CountAsync(x=>x.ResolvedAt==null && x.AcknowledgedAt==null)</span> }
+                </a></li>
+            }
+            @if (nav.Admin)
+            {
+                <li class="dropdown">
+                    <button type="button" class="nav-link dropdown-toggle" aria-current="@(active is "Employees" or "Audit" or "Territories" ? "page" : null)" data-bs-toggle="dropdown" aria-expanded="false">Адміністрування</button>
+                    <div class="dropdown-menu">
+                        <a class="dropdown-item" asp-controller="Employees" asp-action="Index">Працівники й ролі</a>
+                        <a class="dropdown-item" asp-controller="Territories" asp-action="Index" asp-route-kind="City">Території та групи</a>
+                        <a class="dropdown-item" asp-controller="Audit" asp-action="Index">Аудит</a>
+                    </div>
+                </li>
+            }
+                <li><a class="nav-link" aria-current="@(active=="Help"?"page":null)" asp-controller="Help" asp-action="Index">Довідка</a></li>
+            </ul>
+            @if (test) { <span class="test-db">Підключено до БД</span> }
+            <div class="dropdown">
+                <button class="btn profile dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false">
+                    <span><strong>@(person == null ? User.Identity?.Name : $"{person.FirstName} {person.LastName}")</strong><small>@nav.Roles</small></span>
+                </button>
+                <div class="dropdown-menu dropdown-menu-xl-end">
+                    @if(nav.Technician){<a class="dropdown-item" asp-controller="Maintenance" asp-action="Index">Мої роботи</a>}
+                    <form method="post" asp-controller="Account" asp-action="Logout"><button class="dropdown-item">Вийти</button></form>
+                </div>
+            </div>
+        </div>
+    }
+</nav>
+</header>
+<main class="shell">
+    @if (Url.IsLocalUrl(back) && !(section=="Equipment" && action=="Details")) { <a class="back" href="@back">‹ Повернутися до вибраного об’єкта</a> }
+    @RenderBody()
+</main>
+<footer class="shell">Київ &nbsp; / &nbsp; Час за Києвом, збереження в UTC</footer>
+<partial name="_Dialog" />
+<div class="toast-container position-fixed bottom-0 end-0 p-3">
+    <div id="success" class="toast alert-success" role="status" aria-live="polite">
+        <div class="toast-body d-flex gap-2"><span class="me-auto">@success</span><button class="btn-close" data-bs-dismiss="toast" aria-label="Закрити"></button></div>
+    </div>
+</div>
+<script src="~/lib/jquery/dist/jquery.min.js"></script>
+<script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
+<script src="~/js/site.js" asp-append-version="true"></script>
+@await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>

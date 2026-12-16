@@ -1,0 +1,16 @@
+@model EquipmentLocation
+<section class="card p-3 mb-4 text-break">
+    <div class="row g-3">
+        <div class="col-lg-6">
+            <h2 class="h5">На момент події</h2>
+            <p class="mb-1">@Model.Code · @Model.HistoricalDevice</p>
+            <div class="small">@Model.Historical</div>
+        </div>
+        <div class="col-lg-6">
+            <h2 class="h5">Для виїзду зараз</h2>
+            <p class="mb-1">@Model.Code · @Model.CurrentDevice</p>
+            <div class="small">@Model.Current</div>
+            @if (Model.Replacement != null) { <p class="small text-muted mt-2 mb-0">@Model.Replacement</p> }
+        </div>
+    </div>
+</section>

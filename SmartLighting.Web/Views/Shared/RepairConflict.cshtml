@@ -1,0 +1,7 @@
+@model string
+@{ ViewData["Title"]="Дані змінилися"; }
+<section class="surface">
+    <h1>Конфлікт 409</h1>
+    <p>@Model</p>
+    <a href="@ViewData["Fresh"]" data-conflict="@Model" class="btn btn-primary">Оновити картку</a>
+</section>

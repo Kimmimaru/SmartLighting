@@ -1,0 +1,533 @@
+@model SensorAssignmentViewModel
+
+@{
+    ViewData["Title"] = "Прив'язки датчика";
+
+    var isPicker = Model.SensorId == 0;
+
+    var isAdmin =
+        User.IsInRole("Administrator");
+
+    var editConflict =
+        ViewData["EditConflict"] is true;
+
+    var now = DateTime.UtcNow;
+}
+
+<div class="container-fluid py-4">
+
+    @if (isPicker)
+    {
+        <a asp-controller="Equipment"
+           asp-action="Details"
+           asp-route-id="@Model.PickerLuminaireId"
+           class="btn btn-outline-secondary mb-3">
+
+            &larr; До картки світильника
+
+        </a>
+
+        <h1>Підключення датчика</h1>
+
+        <h5>@Model.PickerLuminaireCode</h5>
+
+        <div asp-validation-summary="All"
+             class="text-danger mb-3">
+        </div>
+
+        <div class="card p-4 mb-3">
+
+            <h4>Доступні датчики</h4>
+
+            <p class="text-muted">
+
+                Відображаються активні датчики
+                відповідного типу обладнання,
+                які не мають незавершених прив'язок.
+
+            </p>
+
+            @if (Model.AvailableSensors.Count == 0)
+            {
+                <div class="alert alert-secondary">
+
+                    Немає доступних неприв'язаних датчиків.
+
+                </div>
+
+                <a asp-controller="EquipmentAdmin"
+                   asp-action="Edit"
+                   asp-route-deviceType="3"
+                   class="btn btn-outline-success">
+
+                    Зареєструвати новий датчик
+
+                </a>
+            }
+            else
+            {
+                <form asp-action="Edit" method="get">
+
+                    <input type="hidden"
+                           name="luminaireId"
+                           value="@Model.PickerLuminaireId" />
+
+                    <label class="form-label">
+                        Датчик
+                    </label>
+
+                    <select name="selectedSensorId"
+                            class="form-select mb-3"
+                            required>
+
+                        <option value="">
+                            Оберіть датчик
+                        </option>
+
+                        @foreach (var sensor in
+                            Model.AvailableSensors)
+                        {
+                            <option value="@sensor.Value">
+
+                                @sensor.Text
+
+                            </option>
+                        }
+
+                    </select>
+
+                    <button type="submit"
+                            class="btn btn-primary">
+
+                        Продовжити
+
+                    </button>
+
+                </form>
+            }
+
+        </div>
+    }
+    else
+    {
+        <div class="d-flex flex-wrap gap-2 mb-3">
+
+            <a asp-controller="Equipment"
+               asp-action="Devices"
+               asp-route-sensorId="@Model.SensorId"
+               asp-fragment="sensors"
+               class="btn btn-outline-secondary">
+
+                &larr; До реєстру датчиків
+
+            </a>
+
+            @if (isAdmin)
+            {
+                <a asp-controller="EquipmentAdmin"
+                   asp-action="Edit"
+                   asp-route-id="@Model.SensorId"
+                   class="btn btn-outline-primary">
+
+                    Редагувати датчик
+
+                </a>
+
+                @if (Model.IsActive &&
+                     Model.CurrentLuminaireId.HasValue)
+                {
+                    <a asp-controller="Replacements"
+                       asp-action="ReplaceSensor"
+                       asp-route-id="@Model.SensorId"
+                       class="btn btn-outline-warning">
+
+                        Замінити датчик
+
+                    </a>
+                }
+            }
+
+        </div>
+
+        <h1>Прив'язки датчика</h1>
+
+        <h4>@Model.DeviceCode</h4>
+
+        <p class="text-muted">
+            @Model.DeviceName
+        </p>
+
+        
+
+        @if (TempData["SensorReplacementError"] is string replacementError)
+        {
+            <div class="alert alert-warning">
+                @replacementError
+            </div>
+        }
+
+        <!-- Паспорт і поточна прив'язка -->
+
+        <div class="row g-3 mb-4">
+
+            <div class="col-md-6">
+
+                <div class="card p-3 h-100">
+
+                    <h4>Інформація про датчик</h4>
+
+                    <dl class="row mb-0">
+
+                        <dt class="col-sm-5">
+                            Ідентифікатор
+                        </dt>
+
+                        <dd class="col-sm-7">
+                            @Model.SensorId
+                        </dd>
+
+                        <dt class="col-sm-5">Тип</dt>
+
+                        <dd class="col-sm-7">
+                            @Model.SensorTypeName
+                        </dd>
+
+                        <dt class="col-sm-5">Активність</dt>
+
+                        <dd class="col-sm-7
+                            @(Model.IsActive
+    ? "text-success"
+    : "text-secondary")">
+
+                            @(Model.IsActive
+                                ? "Активний"
+                                : "Деактивований")
+
+                        </dd>
+
+                        <dt class="col-sm-5">
+                            Обладнання
+                        </dt>
+
+                        <dd class="col-sm-7">
+
+                            @(Model.IsSimulated
+                                ? "Віртуальне"
+                                : "Реальне")
+
+                        </dd>
+
+                    </dl>
+
+                </div>
+
+            </div>
+
+            <div class="col-md-6">
+
+                <div class="card p-3 h-100">
+
+                    <h4>Поточна прив'язка</h4>
+
+                    @if (Model.CurrentLuminaireId.HasValue)
+                    {
+                        <a asp-controller="Equipment"
+                           asp-action="Details"
+                           asp-route-id="@Model.CurrentLuminaireId"
+                           class="fw-bold fs-5 text-decoration-none">
+
+                            @Model.CurrentLuminaireCode
+
+                        </a>
+
+                        <p class="text-success mt-2">
+                            Датчик підключено
+                        </p>
+                    }
+                    else
+                    {
+                        <div class="text-secondary">
+
+                            Датчик не прив'язано
+                            до світильника.
+
+                        </div>
+                    }
+
+                </div>
+
+            </div>
+
+        </div>
+
+        <!-- Конфлікт редагування -->
+        @if (editConflict)
+        {
+            <div class="alert alert-warning">
+
+                @(ViewData["ChannelConflict"] ?? "Прив’язка датчика змінилася.")
+
+                <a asp-action="Edit"
+                   asp-route-id="@Model.SensorId"
+                   class="alert-link" data-conflict="@(ViewData["ChannelConflict"] ?? "Прив’язка змінилася після відкриття форми. Оновіть дані перед редагуванням.")">
+
+                    Оновити дані
+
+                </a>
+
+            </div>
+
+            }
+
+        <!-- Редагування прив'язки -->
+        @if (isAdmin)
+        {
+            <div class="card p-4 mb-4">
+
+                <h4>Керування прив'язкою</h4>
+
+                @if (Model.HasScheduledAssignments)
+                {
+                    <div class="alert alert-warning">
+
+                        Датчик має заплановані або
+                        обмежені в часі прив'язки.
+                        Редагування заблоковано.
+
+                    </div>
+                }
+
+                <form asp-action="Edit"
+                      method="post"
+                      id="assignmentForm">
+
+                    <input asp-for="SensorId"
+                           type="hidden" />
+
+                    <input asp-for="Stamp"
+                           type="hidden" />
+
+                    <div asp-validation-summary="All"
+                         class="text-danger mb-3">
+                    </div>
+
+                    <label asp-for="TargetLuminaireId"
+                           class="form-label">
+
+                        Світильник
+
+                    </label>
+
+                    <select asp-for="TargetLuminaireId"
+                            asp-items="Model.Luminaires"
+                            class="form-select">
+
+                        <option value="">
+                            Оберіть варіант
+                        </option>
+
+                        <option value="0">
+
+                            Без прив'язки
+                            (від'єднати датчик)
+
+                        </option>
+
+                    </select>
+
+                    <span asp-validation-for="TargetLuminaireId"
+                          class="text-danger">
+                    </span>
+
+                    <div class="form-text mb-3">
+
+                        При виборі іншого світильника
+                        поточну прив'язку буде завершено.
+
+                    </div>
+
+                    <label asp-for="Reason"
+                           class="form-label">
+
+                        Причина зміни прив'язки
+
+                    </label>
+
+                    <textarea asp-for="Reason"
+                              class="form-control"
+                              rows="3"
+                              maxlength="1000"
+                              placeholder="Наприклад, встановлення або заміна датчика">
+                    </textarea>
+
+                    <span asp-validation-for="Reason"
+                          class="text-danger">
+                    </span>
+
+                    <div class="form-text">
+
+                        Обов'язково при фактичній
+                        зміні прив'язки.
+
+                    </div>
+
+                    <div class="alert alert-secondary mt-3">
+
+                        Історичні прив'язки та вимірювання
+                        не видаляються. Від'єднання
+                        не деактивує сам датчик.
+
+                    </div>
+
+                    <button type="submit"
+                            class="btn btn-primary"
+                            disabled="@(editConflict ||
+                                Model.HasScheduledAssignments)">
+
+                        Зберегти прив'язку
+
+                    </button>
+
+                </form>
+
+            </div>
+        }
+
+        <!-- Історія прив'язок -->
+
+        <div class="card p-3 mb-4">
+
+            <h4>
+                Історія прив'язок (@Model.History.Count)
+            </h4>
+
+            <p class="text-muted">
+
+                Усі часові позначки наведено за часом Києва.
+
+            </p>
+
+            @if (Model.History.Count == 0)
+            {
+                <div class="alert alert-secondary mb-0">
+
+                    Датчик ще не має історії прив'язок.
+
+                </div>
+            }
+            else
+            {
+                <div class="table-responsive">
+
+                    <table class="table table-striped
+                        table-hover align-middle">
+
+                        <thead>
+                            <tr>
+                                <th>ID прив'язки</th>
+                                <th>Світильник</th>
+                                <th>Початок дії</th>
+                                <th>Закінчення дії</th>
+                                <th>Статус</th>
+                            </tr>
+                        </thead>
+
+                        <tbody>
+
+                            @foreach (var item in Model.History)
+                            {
+                                var isCurrent =
+                                    item.ValidFrom <= now &&
+                                    (
+                                        item.ValidTo == null ||
+                                        item.ValidTo > now
+                                    );
+
+                                <tr>
+
+                                    <td>
+                                        @item.SensorAssignmentId
+                                    </td>
+
+                                    <td>
+
+                                        <a asp-controller="Equipment"
+                                           asp-action="Details"
+                                           asp-route-id="@item.LuminaireId"
+                                           class="fw-bold text-decoration-none">
+
+                                            @item.LuminaireCode
+
+                                        </a>
+
+                                        <div class="small text-muted">
+                                            Зараз · @item.LuminaireName
+                                        </div>
+                                        <div class="small">
+                                            На початок дії · @item.InitialNames
+                                        </div>
+
+                                    </td>
+
+                                    <td>
+
+                                        @KyivTime.Local(item.ValidFrom).ToString(
+                                            "dd.MM.yyyy HH:mm:ss.fff")
+
+                                    </td>
+
+                                    <td>
+
+                                        @(KyivTime.Local(item.ValidTo)?.ToString(
+                                            "dd.MM.yyyy HH:mm:ss.fff")
+                                            ?? "Відкритий період")
+
+                                    </td>
+
+                                    <td>
+
+                                        @if (isCurrent)
+                                        {
+                                            <span class="badge bg-success">
+
+                                                Поточна
+
+                                            </span>
+                                        }
+                                        else if (item.ValidFrom > now)
+                                        {
+                                            <span class="badge bg-info text-dark">
+
+                                                Запланована
+
+                                            </span>
+                                        }
+                                        else
+                                        {
+                                            <span class="badge bg-secondary">
+
+                                                Історична
+
+                                            </span>
+                                        }
+
+                                    </td>
+
+                                </tr>
+                            }
+
+                        </tbody>
+
+                    </table>
+
+                </div>
+            }
+
+        </div>
+    }
+
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

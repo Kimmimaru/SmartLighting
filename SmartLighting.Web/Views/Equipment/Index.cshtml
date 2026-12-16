@@ -1,0 +1,427 @@
+﻿@model EquipmentIndexViewModel
+
+@{
+    ViewData["Title"] = "Реєстр обладнання";
+    var controllerCodes = Model.Controllers.ToDictionary(x=>x.Value!, x=>x.Text.Split(" — ")[0]);
+}
+
+@functions {
+    private static string Brightness(decimal? value)
+    {
+        return value.HasValue
+            ? $"{value.Value:0.##} %"
+            : "Невідомо";
+    }
+
+    private static string StatusText(string? value)
+    {
+        return value switch
+        {
+            "Online" => "На зв'язку",
+            "Offline" => "Немає зв'язку",
+            "Inactive" => "Неактивний",
+            "Unassigned" => "Не прив'язано",
+
+            "Valid" => "Актуальні",
+            "Stale" => "Застарілі",
+            "Unknown" => "Невідомо",
+
+            "Automatic" => "Автоматичний",
+            "Manual" => "Ручний",
+            "Fallback" => "Резервний",
+
+            "Healthy" => "Справний",
+            "Fault" => "Несправність",
+
+            "Pending" => "Очікування",
+            "Confirmed" => "Підтверджено",
+            "Rejected" => "Відхилено",
+            "Timeout" => "Тайм-аут",
+            "Cancelled" => "Скасовано",
+            "Superseded" => "Замінено",
+
+            null => "Невідомо",
+            _ => value
+        };
+    }
+
+    private static string StatusColor(string? value)
+    {
+        return value switch
+        {
+            "Online" or "Valid" or "Healthy" or "Confirmed"
+                => "text-success",
+
+            "Offline" or "Fault" or "Rejected" or "Timeout"
+                => "text-danger",
+
+            "Stale" or "Pending" or "Fallback"
+                => "text-warning",
+
+            _ => "text-secondary"
+        };
+    }
+}
+
+<div class="container-fluid py-4">
+
+    <partial name="_EquipmentTabs" />
+    <p class="text-muted">Положення віртуальних пристроїв на карті може бути приблизним.</p>
+    <div class="card p-3 mb-4">
+
+        <form asp-controller="Equipment"
+              asp-action="Index"
+              method="get">
+
+            <div asp-validation-summary="All"
+                 class="text-danger">
+            </div>
+
+            <div class="row g-2 align-items-end">
+                <div class="col-lg-5">
+
+                    <label asp-for="Search"
+                           class="form-label">
+                        Пошук обладнання
+                    </label>
+
+                    <input asp-for="Search"
+                           class="form-control"
+                           maxlength="300"
+                           placeholder="Код, назва, місто, вулиця або адресний орієнтир" />
+
+                </div>
+
+                <div class="col-md-6 col-lg-3">
+
+                    <label asp-for="ZoneId"
+                           class="form-label">
+                        Ділянка
+                    </label>
+
+                    <select asp-for="ZoneId"
+                            asp-items="Model.Zones"
+                            class="form-select">
+
+                        <option value="">Усі ділянки</option>
+
+                    </select>
+
+                </div>
+
+                <div class="col-md-6 col-lg-2">
+
+                    <label asp-for="ConnectionStatus"
+                           class="form-label">
+                        Стан зв'язку
+                    </label>
+
+                    <select asp-for="ConnectionStatus"
+                            class="form-select">
+
+                        <option value="">Усі стани</option>
+                        <option value="Online">На зв'язку</option>
+                        <option value="Offline">Немає зв'язку</option>
+                        <option value="Inactive">Неактивні</option>
+                        <option value="Unassigned">Не прив'язані</option>
+
+                    </select>
+
+                </div>
+
+                <div class="col-lg-2 d-grid"><button type="submit" class="btn btn-primary">Знайти</button></div>
+            </div>
+            <details class="mt-3" open="@(Model.CityId!=null || Model.StreetId!=null || Model.GroupId!=null || Model.ControllerId!=null || Model.StateFreshness!=null)">
+                <summary>Усі фільтри</summary>
+                <div class="row g-2 mt-1">
+                <div class="col-md-6 col-lg-4">
+
+                    <label asp-for="CityId"
+                           class="form-label">
+                        Місто
+                    </label>
+
+                    <select asp-for="CityId"
+                            asp-items="Model.Cities"
+                            class="form-select">
+
+                        <option value="">Усі міста</option>
+
+                    </select>
+
+                </div>
+
+                <div class="col-md-6 col-lg-4">
+
+                    <label asp-for="StreetId"
+                           class="form-label">
+                        Вулиця
+                    </label>
+
+                    <select asp-for="StreetId"
+                            asp-items="Model.Streets"
+                            class="form-select">
+
+                        <option value="">Усі вулиці</option>
+                        <option value="0">Без вулиці</option>
+
+                    </select>
+
+                </div>
+
+                <div class="col-md-6 col-lg-4">
+
+                    <label asp-for="GroupId"
+                           class="form-label">
+                        Група освітлення
+                    </label>
+
+                    <select asp-for="GroupId"
+                            asp-items="Model.Groups"
+                            class="form-select">
+
+                        <option value="">Усі групи</option>
+                        <option value="0">Без групи</option>
+
+                    </select>
+
+                </div>
+
+                <div class="col-md-6">
+
+                    <label asp-for="ControllerId"
+                           class="form-label">
+                        Контролер
+                    </label>
+
+                    <select asp-for="ControllerId"
+                            asp-items="Model.Controllers"
+                            class="form-select">
+
+                        <option value="">Усі контролери</option>
+
+                    </select>
+
+                </div>
+
+                <div class="col-md-6">
+
+                    <label asp-for="StateFreshness"
+                           class="form-label">
+                        Актуальність даних
+                    </label>
+
+                    <select asp-for="StateFreshness"
+                            class="form-select">
+
+                        <option value="">Усі стани</option>
+                        <option value="Valid">Актуальні</option>
+                        <option value="Stale">Застарілі</option>
+                        <option value="Unknown">Невідомі</option>
+
+                    </select>
+
+                </div>
+
+                <div class="col-12 d-flex flex-wrap gap-2">
+
+                    <button type="submit"
+                            class="btn btn-primary">
+                        Застосувати фільтри
+                    </button>
+
+                    <a asp-controller="Equipment"
+                       asp-action="Index"
+                       class="btn btn-outline-secondary">
+                        Скинути фільтри
+                    </a>
+
+                </div>
+
+            </div>
+
+            </details>
+        </form>
+
+    </div>
+
+    @if (ViewData.ModelState.IsValid)
+    {
+        <div class="actions mb-3 small">
+            <strong>Світильників · @Model.Luminaires.Count</strong>
+            <span class="pill good">На зв’язку · @Model.Luminaires.Count(x=>x.ControllerConnectionStatus=="Online")</span>
+            <span class="pill neutral">Без зв’язку · @Model.Luminaires.Count(x=>x.ControllerConnectionStatus=="Offline")</span>
+            <span>Яскравість невідома · @Model.Luminaires.Count(x=>!x.ActualBrightness.HasValue)</span>
+        </div>
+        <div class="table-responsive">
+
+            <table class="table table-striped table-hover align-middle">
+
+                <thead>
+                    <tr>
+                        <th>Світильник</th>
+                        <th>Розташування</th>
+                        <th>Контролер і група</th>
+                        <th>Зв'язок</th>
+                        <th>Останній відомий стан</th>
+                        <th>Яскравість</th>
+                        <th>Останній стан (Київ)</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+
+                    @foreach (var item in Model.Luminaires)
+                    {
+                        <tr>
+
+                            <td>
+                                <a asp-controller="Equipment"
+                                   asp-action="Details"
+                                   asp-route-id="@item.LuminaireId"
+                                   class="fw-bold registry-code"><img src="~/streetlight.svg" width="30" height="30" alt="">
+
+                                    @item.DeviceCode
+
+                                </a>
+
+                                <div>@item.Name</div>
+
+                                @if (item.IsSimulated)
+                                {
+                                    <small class="text-muted">
+                                        Віртуальний
+                                    </small>
+                                }
+
+                                @if (item.IsActive == false)
+                                {
+                                    <div class="text-secondary small">
+                                        Деактивований
+                                    </div>
+                                }
+                            </td>
+
+                            <td>
+
+                                @if (item.AssignmentId.HasValue)
+                                {
+                                    <div>@item.CityName</div>
+
+                                    <div>
+                                        @(item.StreetName ?? "Без вулиці")
+                                    </div>
+
+                                    <div>@item.ZoneName</div>
+
+                                    <small class="text-muted">
+                                        @item.AddressHint
+                                    </small>
+                                }
+                                else
+                                {
+                                    <span class="text-muted">
+                                        Не прив'язано
+                                    </span>
+                                }
+
+                            </td>
+
+                            <td>
+                                @if (item.ControllerId is int controllerId)
+                                {
+                                    <a class="d-block" asp-action="Devices" asp-route-controllerId="@controllerId" asp-fragment="controllers">@controllerCodes.GetValueOrDefault(controllerId.ToString())</a>
+                                }
+                                @(item.GroupName ?? "Не призначено")
+                            </td>
+
+                            <td>
+
+                                <span class="status @(item.ControllerConnectionStatus=="Online"?"good":"neutral")">
+                                    @StatusText(item.ControllerConnectionStatus)
+                                </span>
+
+                                <div class="small">
+                                    Дані:
+                                    <span class="@StatusColor(item.StateFreshness)">
+                                        @StatusText(item.StateFreshness)
+                                    </span>
+                                </div>
+
+                            </td>
+
+                            <td>
+
+                                <div class="@StatusColor(item.LastKnownHealthStatus)">
+                                    @StatusText(item.LastKnownHealthStatus)
+                                </div>
+
+                                <small>
+                                    Режим:
+                                    @StatusText(item.LastKnownMode)
+                                </small>
+
+                            </td>
+
+                            <td>
+
+                                <div>
+                                    <strong>Фактична:</strong>
+                                    @Brightness(item.ActualBrightness)
+                                </div>
+
+                                <div>
+                                    <small>
+                                        Остання відома:
+                                        @Brightness(item.LastKnownBrightness)
+                                    </small>
+                                </div>
+
+                                <div>
+                                    <small>
+                                        Остання задана:
+                                        @Brightness(item.LastRequestedBrightness)
+                                    </small>
+                                </div>
+
+                            </td>
+
+                            <td>
+                                @(KyivTime.Local(item.LastStateAt)?.ToString(
+                                    "dd.MM.yyyy HH:mm:ss") ?? "Невідомо")
+                            </td>
+
+                        </tr>
+                    }
+
+                    @if (Model.Luminaires.Count == 0)
+                    {
+                        <tr>
+
+                            <td colspan="7"
+                                class="text-center text-muted py-4">
+
+                                За заданими критеріями
+                                обладнання не знайдено.
+
+                            </td>
+
+                        </tr>
+                    }
+
+                </tbody>
+
+            </table>
+
+        </div>
+    }
+
+    <a asp-controller="Home"
+       asp-action="Index"
+       class="btn btn-outline-secondary mt-3">
+
+        На головну
+
+    </a>
+
+</div>

@@ -1,0 +1,124 @@
+﻿@model IEnumerable<SmartLighting.Web.Models.EmployeeListItem>
+
+@{
+    ViewData["Title"] = "Працівники";
+}
+
+<div class="container py-4">
+
+    <div class="d-flex justify-content-between
+        align-items-center mb-4">
+
+        <h1>Працівники</h1>
+
+        <a asp-action="Create"
+           class="btn btn-primary">
+            + Додати працівника
+        </a>
+
+    </div>
+
+    
+
+    <div class="row mb-4">
+
+        <div class="col-md-4 mb-2">
+            <div class="card p-3">
+                <div>Усього працівників</div>
+                <h2>@Model.Count()</h2>
+            </div>
+        </div>
+
+        <div class="col-md-4 mb-2">
+            <div class="card p-3">
+                <div>Активних</div>
+                <h2 class="text-success">
+                    @Model.Count(u => u.IsActive)
+                </h2>
+            </div>
+        </div>
+
+        <div class="col-md-4 mb-2">
+            <div class="card p-3">
+                <div>Деактивованих</div>
+                <h2 class="text-danger">
+                    @Model.Count(u => !u.IsActive)
+                </h2>
+            </div>
+        </div>
+
+    </div>
+
+    <div class="table-responsive">
+
+        <table class="table table-hover align-middle">
+
+            <thead>
+                <tr>
+                    <th>Логін</th>
+                    <th>ПІБ</th>
+                    <th>Електронна пошта</th>
+                    <th>Ролі</th>
+                    <th>Стан</th>
+                    <th>Дії</th>
+                </tr>
+            </thead>
+
+            <tbody>
+
+                @foreach (var employee in Model)
+                {
+                    <tr>
+                        <td>@employee.UserName</td>
+                        <td>@employee.FullName</td>
+                        <td>@employee.Email</td>
+
+                        <td>
+                            @foreach (var role in employee.Roles)
+                            {
+                                <span class="badge bg-secondary me-1">
+                                    @AuditText.Title(role)
+                                </span>
+                            }
+                        </td>
+
+                        <td>
+                            @if (employee.IsActive)
+                            {
+                                <span class="text-success">
+                                    Активний
+                                </span>
+                            }
+                            else
+                            {
+                                <span class="text-danger">
+                                    Деактивований
+                                </span>
+                            }
+                        </td>
+                        <td>
+                            <a asp-action="Edit"
+                               asp-route-id="@employee.Id"
+                               class="btn btn-sm btn-outline-primary">
+                                Редагувати
+                            </a>
+                        </td>
+
+                    </tr>
+
+
+                }
+
+            </tbody>
+
+        </table>
+
+    </div>
+
+    <a asp-controller="Home"
+       asp-action="Index"
+       class="btn btn-outline-secondary">
+        На головну
+    </a>
+
+</div>

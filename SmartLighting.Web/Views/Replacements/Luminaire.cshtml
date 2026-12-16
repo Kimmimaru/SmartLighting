@@ -1,0 +1,528 @@
+﻿@model LuminaireReplacementViewModel
+
+@{
+    ViewData["Title"] = "Заміна світильника";
+
+    var editConflict =
+        ViewData["EditConflict"] is true;
+}
+
+<div class="container py-4">
+
+    <a asp-controller="Equipment"
+       asp-action="Details"
+       asp-route-id="@Model.OldLuminaireId"
+       class="btn btn-outline-secondary mb-3">
+
+        &larr; До картки світильника
+
+    </a>
+
+    <h1>Заміна світильника</h1>
+
+    <p class="text-muted">
+        Перенесення конфігурації на новий пристрій
+        зі збереженням історії обладнання.
+    </p>
+
+    @if (TempData["ReplacementError"] is string error)
+    {
+        <div class="alert alert-danger">
+            @error
+        </div>
+    }
+
+    @if (editConflict)
+    {
+        <div class="alert alert-warning">
+
+            План заміни змінився.
+            Оновіть дані перед продовженням.
+
+            <a asp-action="Luminaire"
+               asp-route-id="@Model.OldLuminaireId"
+               class="alert-link" data-conflict="Конфігурація, доступне обладнання або залежності змінилися після відкриття сторінки. Заміну не виконано. Оновіть дані та повторно перевірте план операції.">
+
+                Оновити дані
+
+            </a>
+
+        </div>
+
+        }
+
+    <!-- Старий світильник -->
+
+    <div class="card p-4 mb-3">
+
+        <h4>Світильник, який замінюється</h4>
+
+        <h5>@Model.OldDeviceCode</h5>
+
+        <dl class="row mb-0">
+
+            <dt class="col-sm-5">Ідентифікатор</dt>
+            <dd class="col-sm-7">
+                @Model.OldLuminaireId
+            </dd>
+
+            <dt class="col-sm-5">Конфігурація</dt>
+            <dd class="col-sm-7">
+                №@Model.AssignmentId
+            </dd>
+
+            <dt class="col-sm-5">Номінальна потужність</dt>
+            <dd class="col-sm-7">
+                @Model.OldRatedPowerW.ToString("0.###") Вт
+            </dd>
+
+            <dt class="col-sm-5">Контролер</dt>
+            <dd class="col-sm-7">
+                @Model.ControllerCode
+            </dd>
+
+            <dt class="col-sm-5">Ділянка</dt>
+            <dd class="col-sm-7">
+                @Model.ZoneName
+            </dd>
+
+            <dt class="col-sm-5">Група</dt>
+            <dd class="col-sm-7">
+                @(Model.GroupName ?? "Без групи")
+            </dd>
+
+            <dt class="col-sm-5">Майбутній профіль</dt>
+            <dd class="col-sm-7">
+                @(Model.ProfileName ?? "Не визначено")
+            </dd>
+
+            <dt class="col-sm-5">Координати</dt>
+            <dd class="col-sm-7">
+                @Model.Latitude.ToString("0.000000");
+                @Model.Longitude.ToString("0.000000")
+            </dd>
+
+        </dl>
+
+    </div>
+
+    <!-- Перевірка залежностей -->
+    @if (Model.Blockers.Count > 0)
+    {
+        <div class="alert alert-danger">
+
+            <strong>
+                Заміна наразі неможлива.
+            </strong>
+
+            <ul class="mt-2 mb-0">
+
+                @foreach (var blocker in Model.Blockers)
+                {
+                    <li>@blocker</li>
+                }
+
+            </ul>
+
+        </div>
+    }
+
+    <form asp-action="Luminaire" method="post">
+
+        <input asp-for="OldLuminaireId"
+               type="hidden" />
+
+        <input asp-for="Stamp"
+               type="hidden" />
+
+        <div asp-validation-summary="All"
+             class="text-danger mb-3">
+        </div>
+
+        <!-- Новий світильник -->
+
+        <div class="card p-4 mb-3">
+
+            <h4>Новий світильник</h4>
+
+            <p class="text-muted">
+
+                Доступні активні світильники відповідного
+                типу обладнання, які ще не мають
+                історичних конфігурацій або прив'язок датчиків.
+
+            </p>
+
+            @if (Model.Candidates.Count == 0)
+            {
+                <div class="alert alert-secondary">
+
+                    Немає доступних світильників для заміни.
+
+                </div>
+
+                <a asp-controller="EquipmentAdmin"
+                   asp-action="Edit"
+                   asp-route-deviceType="2"
+                   target="_blank"
+                   rel="noopener"
+                   class="btn btn-outline-success mb-2">
+
+                    Зареєструвати новий світильник
+
+                </a>
+
+                <a asp-action="Luminaire"
+                   asp-route-id="@Model.OldLuminaireId"
+                   class="btn btn-outline-primary mb-2">
+
+                    Оновити список
+
+                </a>
+            }
+            else
+            {
+                <label asp-for="NewLuminaireId"
+                       class="form-label">
+
+                    Світильник для заміни
+
+                </label>
+
+                <select asp-for="NewLuminaireId"
+                        class="form-select"
+                        required>
+
+                    <option value="">
+                        Оберіть новий світильник
+                    </option>
+
+                    @foreach (var item in Model.Candidates)
+                    {
+                        <option value="@item.DeviceId"
+                                data-power="@item.RatedPowerW.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture)">
+
+                            @item.DeviceCode — @item.Name
+                            (@item.RatedPowerW.ToString("0.###") Вт)
+
+                        </option>
+                    }
+
+                </select>
+
+                <span asp-validation-for="NewLuminaireId"
+                      class="text-danger">
+                </span>
+
+                <div id="powerPreview"
+                     class="alert alert-info mt-3 mb-0 d-none">
+                </div>
+            }
+
+        </div>
+
+        <!-- Залежні датчики -->
+
+        <div class="card p-4 mb-3">
+
+            <h4>Підключені датчики (@Model.Sensors.Count)</h4>
+
+            @if (Model.Sensors.Count == 0)
+            {
+                <p class="text-muted">
+                    Світильник не має підключених датчиків.
+                </p>
+            }
+            else
+            {
+                <div class="table-responsive">
+
+                    <table class="table table-striped
+                        align-middle">
+
+                        <thead>
+                            <tr>
+                                <th>Датчик</th>
+                                <th>Тип</th>
+                                <th>Активність</th>
+                                <th>Перенесення</th>
+                            </tr>
+                        </thead>
+
+                        <tbody>
+
+                            @foreach (var sensor in Model.Sensors)
+                            {
+                                <tr>
+
+                                    <td>
+
+                                        <a asp-controller="SensorAssignments"
+                                           asp-action="Edit"
+                                           asp-route-id="@sensor.SensorId"
+                                           class="text-decoration-none">
+
+                                            @sensor.DeviceCode
+
+                                        </a>
+
+                                    </td>
+
+                                    <td>@sensor.TypeName</td>
+
+                                    <td>
+
+                                        @(sensor.IsActive
+                                            ? "Активний"
+                                            : "Деактивований")
+
+                                    </td>
+
+                                    <td>
+
+                                        @if (sensor.CanTransfer)
+                                        {
+                                            <span class="text-success">
+                                                Доступне
+                                            </span>
+                                        }
+                                        else
+                                        {
+                                            <span class="text-danger">
+                                                Недоступне
+                                            </span>
+                                        }
+
+                                    </td>
+
+                                </tr>
+                            }
+
+                        </tbody>
+
+                    </table>
+
+                </div>
+            }
+
+            <label asp-for="TransferSensors"
+                   class="form-label">
+
+                Що зробити з датчиками?
+
+            </label>
+
+            <select asp-for="TransferSensors"
+                    class="form-select"
+                    required>
+
+                <option value="">
+                    Оберіть спосіб
+                </option>
+
+                <option value="true"
+                        disabled="@Model.Sensors.Any(s => !s.CanTransfer)">
+
+                    Перенести всі датчики
+                    на новий світильник
+
+                </option>
+
+                <option value="false">
+
+                    Від'єднати датчики та залишити їх доступними
+                    для повторного підключення
+
+                </option>
+
+            </select>
+
+            <span asp-validation-for="TransferSensors"
+                  class="text-danger">
+            </span>
+
+            <div class="form-text">
+
+                Попередні прив'язки та вимірювання
+                залишаться в історії.
+
+            </div>
+
+        </div>
+
+        <!-- Наслідки операції -->
+
+        <div class="alert alert-warning">
+
+            <h5>Після підтвердження:</h5>
+
+            <ul class="mb-0">
+
+                <li>
+                    Поточну конфігурацію старого
+                    світильника буде завершено.
+                </li>
+
+                <li>
+                    Старий світильник буде деактивовано.
+                </li>
+
+                <li>
+                    Новий світильник отримає
+                    розташування та контролер.
+                </li>
+
+                <li>
+                    Номінальна потужність визначатиметься
+                    паспортом нового світильника.
+                </li>
+
+                <li>
+                    Датчики будуть перенесені
+                    або від'єднані за вашим вибором.
+                </li>
+
+                <li>
+                    Історія старого обладнання
+                    не видалятиметься.
+                </li>
+
+            </ul>
+
+        </div>
+
+        <!-- Підтвердження -->
+
+        <div class="card p-4 mb-3">
+
+            <label asp-for="Reason"
+                   class="form-label">
+
+                Причина заміни
+
+            </label>
+
+            <textarea asp-for="Reason"
+                      class="form-control"
+                      maxlength="1000"
+                      rows="3"
+                      required
+                      placeholder="Наприклад, несправність або модернізація">
+            </textarea>
+
+            <span asp-validation-for="Reason"
+                  class="text-danger">
+            </span>
+
+            <hr />
+
+            <div class="form-check">
+
+                <input asp-for="Confirmed"
+                       class="form-check-input"
+                       required />
+
+                <label asp-for="Confirmed"
+                       class="form-check-label">
+
+                    Я ознайомився з наслідками операції
+                    та підтверджую заміну світильника.
+
+                </label>
+
+            </div>
+
+            <span asp-validation-for="Confirmed"
+                  class="text-danger">
+            </span>
+
+        </div>
+
+        <div class="alert alert-secondary">
+
+            Операція змінює конфігурацію в системі.
+            Фізичне встановлення нового обладнання
+            та його стан потребують окремого підтвердження.
+
+        </div>
+
+        <div class="d-flex flex-wrap gap-2">
+
+            <button type="submit"
+                    class="btn btn-danger"
+                    disabled="@(!Model.CanReplace || editConflict)">
+
+                Підтвердити заміну
+
+            </button>
+
+            <a asp-controller="Equipment"
+               asp-action="Details"
+               asp-route-id="@Model.OldLuminaireId"
+               class="btn btn-outline-secondary">
+
+                Скасувати
+
+            </a>
+
+        </div>
+
+    </form>
+
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+
+    <script>
+        document.addEventListener(
+            "DOMContentLoaded",
+            function () {
+
+                const select = document.getElementById(
+                    "NewLuminaireId"
+                );
+
+                const preview = document.getElementById(
+                    "powerPreview"
+                );
+
+                const oldPower =
+                            @Model.OldRatedPowerW.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture);
+
+                function updatePower() {
+
+                    if (!select || !preview)
+                        return;
+
+                    const option =
+                        select.options[select.selectedIndex];
+
+                    const power = option?.dataset.power;
+
+                    if (!power) {
+                        preview.classList.add("d-none");
+                        return;
+                    }
+
+                    preview.textContent =
+                        `Номінальна потужність: ` +
+                        `${oldPower} Вт → ${power} Вт`;
+
+                    preview.classList.remove("d-none");
+                }
+
+                if (select) {
+                    select.addEventListener(
+                        "change",
+                        updatePower
+                    );
+
+                    updatePower();
+                }
+
+                
+            }
+        );
+    </script>
+}

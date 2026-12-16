@@ -1,0 +1,16 @@
+@model (string Kind,int Id,bool Active)
+@inject SmartLighting.Infrastructure.Lighting.LiveService Live
+@if (User.IsInRole("Administrator") && await Live.IsTest())
+{
+    <div class="actions my-3 flex-wrap">
+        <span class="status">@(Model.Active?"Активний запис":"Неактивний запис")</span>
+        <a class="btn btn-outline-secondary" data-plan asp-controller="Cascade" asp-action="Preview"
+           asp-route-kind="@Model.Kind" asp-route-id="@Model.Id" asp-route-mode="@(Model.Active?"Deactivate":"Restore")">@(Model.Active?"Деактивувати":"Відновити")</a>
+        @if(!Model.Active)
+        {
+            <a class="btn btn-outline-danger" data-plan asp-controller="Removal" asp-action="Preview"
+               asp-route-kind="@Model.Kind" asp-route-id="@Model.Id">Видалити назавжди</a>
+        }
+    </div>
+    <p class="form-text">Деактивація зберігає запис та історію. Остаточно видалити можна лише неактивні записи без історії використання.</p>
+}

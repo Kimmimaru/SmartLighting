@@ -1,0 +1,41 @@
+@model SmartLighting.Web.Controllers.Report
+@{
+    ViewData["Title"]="Історія та звіти";
+    var compared = Model.Rows.Where(x=>x.Baseline.HasValue && x.Energy.HasValue).ToList();
+    var baseline = compared.Sum(x=>x.Baseline) ?? 0;
+    var saving = baseline - (compared.Sum(x=>x.Energy) ?? 0);
+}
+<h1 class="h3">Історія та звіти</h1>
+<form class="row g-2 mb-4 align-items-end" method="get">
+<label class="col-lg-3">Від (Київ)<input class="form-control" type="datetime-local" name="from" value="@KyivTime.Local(Model.Start).ToString("yyyy-MM-ddTHH:mm")" required/></label>
+<label class="col-lg-3">До (Київ)<input class="form-control" type="datetime-local" name="to" value="@KyivTime.Local(Model.End).ToString("yyyy-MM-ddTHH:mm")" required/></label>
+<label class="col-lg-3">Група за ID · назви зараз<select class="form-select" name="group">
+<option value="">Усі</option>
+@foreach(var g in Model.Groups){ <option value="@g.Key" selected="@(Model.Group == g.Key)">@g.Value</option> }
+</select></label>
+<label class="col-lg-3">Код світильника<input class="form-control" name="code" value="@Model.Code"/></label>
+<div><button class="btn btn-primary">Сформувати</button>
+<button class="btn btn-outline-secondary" name="csv" value="true">Енергія у CSV</button></div></form>
+<h2 class="h5">Споживання за завершені інтервали</h2>
+<p class="small text-muted">Група визначається за прив’язкою світильника. Для кожного рядка наведено відомі назви від початку першого до початку останнього врахованого інтервалу. Для невідомих або змінних назв орієнтуйтеся на ID.</p>
+<p>Враховано лише інтервали, повністю вкладені у вибраний період. Прогалини не означають нульового споживання. База порівняння — та сама потужність за 100 % яскравості в зіставних нічних інтервалах.</p>
+@if(baseline>0) {
+    <div class="alert alert-info">
+        <p class="mb-1">Розрахункове зниження споживання порівняно з роботою на 100 % — <strong>@saving.ToString("0.#########") кВт·год (@((100*saving/baseline).ToString("0.##")) %)</strong>.</p>
+        <div class="small">Зіставні нічні інтервали можуть охоплювати ручне керування та відмови. Зниження частково може бути наслідком несправності.</div>
+    </div>
+}
+else { <p>Недостатньо даних для розрахунку зниження споживання.</p> }
+<div class="table-responsive"><table class="table table-sm"><thead><tr><th>Код</th><th>Група за період</th><th>Джерело</th><th>Дані</th><th>Інтервалів</th><th>кВт·год</th><th>База</th></tr></thead><tbody>
+@foreach(var r in Model.Rows)
+{ <tr><td>@r.Code <small>№@r.LampId</small></td><td class="text-break">@r.Group
+@if(r.GroupId.HasValue && r.Group!=r.CurrentGroup){<details class="small text-muted"><summary>Поточні назви</summary>@r.CurrentGroup</details>}
+</td><td>@r.Source</td><td>@r.Quality</td><td>@r.Intervals</td><td>@(r.Energy?.ToString("0.#########")??"—")</td><td>@(r.Baseline?.ToString("0.#########")??"—")</td></tr> }
+</tbody></table></div>
+<h2 class="h5 mt-4">Останні події за період</h2>
+<p>До 50 останніх записів кожного виду. Для команд і станів наведено коди протоколу. З фільтром за групою або світильником показано події світильників і датчиків, прив’язаних до них на час події.</p>
+@if(!Model.Events.Any()){<p>За цей період записів немає.</p>}
+<div class="table-responsive"><table class="table table-sm"><thead><tr><th>Час · Київ</th><th>Код</th><th>Подія</th><th>Дані</th></tr></thead><tbody>
+@foreach(var item in Model.Events.OrderByDescending(x=>x.At))
+{<tr><td>@KyivTime.Local(item.At).ToString("dd.MM.yyyy HH:mm:ss")</td><td>@item.Code</td><td>@item.Event</td><td>@item.Value</td></tr>}
+</tbody></table></div>

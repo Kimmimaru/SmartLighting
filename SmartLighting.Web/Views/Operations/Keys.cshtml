@@ -1,0 +1,29 @@
+@model List<SmartLighting.Domain.Entities.Controller>
+@{ ViewData["Title"] = "Ключі контролерів"; }
+<partial name="_EquipmentTabs" />
+<p>Для підключення вкажіть у симуляторі адресу сервера, номер контролера та ключ. Новий ключ одразу замінює попередній. Зв’язок з’явиться після першого пакета даних.</p>
+@if (ViewData["Test"] is not true) { <p class="alert alert-warning">У режимі перегляду керування ключами недоступне.</p> }
+@if (ViewData["Error"] is string error) { <p class="alert alert-danger">@error</p> }
+else if (ViewData["Unit"] is int unit)
+{
+    <div class="alert alert-info text-break">Контролер №@unit
+    @if (ViewData["Key"] is string key) { <p>Ключ відображається лише один раз. Збережіть його в безпечному місці.</p><code>@key</code> }
+    else { <span>Доступ відкликано.</span> }
+    <a class="d-block" asp-action="Keys">Закрити повідомлення</a></div>
+}
+<div class="table-responsive"><table class="table align-middle">
+<thead><tr><th>№</th><th>Код</th><th>Доступ</th><th>Дії</th></tr></thead><tbody>
+@foreach (var item in Model)
+{
+    <tr><td>@item.DeviceId</td><td>@item.Device.DeviceCode</td>
+    <td>@(item.CredentialRevokedAt != null ? "Відкликано" : item.CredentialHash?.StartsWith("sim1.") == true ? "Ключ видано" : "Потрібен ключ контролера")</td>
+    <td>@if (ViewData["Test"] is true)
+    {
+        <form method="post" asp-action="Key" data-device="@item.Device.DeviceCode" data-confirm="Попередній ключ припинить діяти. Для повторного підключення симулятора знадобиться новий ключ.">
+        <input type="hidden" name="id" value="@item.DeviceId"/>
+        <button class="btn btn-sm btn-primary" name="actionKind" value="issue">Видати новий</button>
+        <button class="btn btn-sm btn-outline-danger" name="actionKind" value="revoke">Відкликати</button>
+        </form>
+    }</td></tr>
+}
+</tbody></table></div>

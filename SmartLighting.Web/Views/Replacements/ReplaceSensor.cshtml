@@ -1,0 +1,322 @@
+﻿@model SensorReplacementViewModel
+
+@{
+    ViewData["Title"] = "Заміна датчика";
+
+    var editConflict =
+        ViewData["EditConflict"] is true;
+}
+
+<div class="container py-4">
+
+    <a asp-controller="SensorAssignments"
+       asp-action="Edit"
+       asp-route-id="@Model.OldSensorId"
+       class="btn btn-outline-secondary mb-3">
+
+        &larr; До картки датчика
+
+    </a>
+
+    <h1>Заміна датчика</h1>
+
+    <p class="text-muted">
+        Заміна обладнання зі збереженням
+        історичних прив'язок та вимірювань.
+    </p>
+
+    @if (TempData["SensorReplacementError"]
+        is string error)
+    {
+        <div class="alert alert-danger">
+            @error
+        </div>
+    }
+
+    @if (editConflict)
+    {
+        <div class="alert alert-warning">
+
+            План заміни змінився.
+            Заміну не виконано.
+
+            <a asp-action="ReplaceSensor"
+               asp-route-id="@Model.OldSensorId"
+               class="alert-link" data-conflict="Дані датчика, його прив'язка або список доступного обладнання змінилися. Оновіть сторінку.">
+
+                Оновити дані
+
+            </a>
+
+        </div>
+
+        }
+
+    <div class="card p-4 mb-3">
+
+        <h4>Датчик, який замінюється</h4>
+
+        <h5>@Model.OldDeviceCode</h5>
+
+        <dl class="row mb-0">
+
+            <dt class="col-sm-5">Тип датчика</dt>
+            <dd class="col-sm-7">
+                @Model.SensorTypeName
+            </dd>
+
+            <dt class="col-sm-5">Світильник</dt>
+            <dd class="col-sm-7">
+
+                <a asp-controller="Equipment"
+                   asp-action="Details"
+                   asp-route-id="@Model.LuminaireId">
+
+                    @Model.LuminaireCode
+
+                </a>
+
+            </dd>
+
+            <dt class="col-sm-5">Прив'язка</dt>
+            <dd class="col-sm-7">
+                №@Model.AssignmentId
+            </dd>
+
+            <dt class="col-sm-5">Діапазон вимірювання</dt>
+            <dd class="col-sm-7">
+                @Model.MinValue.ToString("0.###")
+                –
+                @Model.MaxValue.ToString("0.###")
+                @Model.Unit
+            </dd>
+
+        </dl>
+
+    </div>
+
+    @if (Model.Blockers.Count > 0)
+    {
+        <div class="alert alert-danger">
+
+            <strong>Заміна наразі неможлива.</strong>
+
+            <ul class="mb-0 mt-2">
+
+                @foreach (var blocker in Model.Blockers)
+                {
+                    <li>@blocker</li>
+                }
+
+            </ul>
+
+        </div>
+    }
+
+    <form asp-action="ReplaceSensor" method="post">
+
+        <input asp-for="OldSensorId" type="hidden" />
+
+        <input asp-for="Stamp" type="hidden" />
+
+        <div asp-validation-summary="All"
+             class="text-danger mb-3">
+        </div>
+
+        <div class="card p-4 mb-3">
+
+            <h4>Новий датчик</h4>
+
+            <p class="text-muted">
+
+                Відображаються активні датчики
+                того самого типу, які не мають
+                історії прив'язок.
+
+            </p>
+
+            @if (Model.Candidates.Count == 0)
+            {
+                <div class="alert alert-secondary">
+
+                    Немає доступних датчиків для заміни.
+
+                </div>
+
+                <div class="d-flex flex-wrap gap-2">
+
+                    <a asp-controller="EquipmentAdmin"
+                       asp-action="Edit"
+                       asp-route-deviceType="3"
+                       target="_blank"
+                       rel="noopener"
+                       class="btn btn-outline-success">
+
+                        Зареєструвати датчик
+
+                    </a>
+
+                    <a asp-action="ReplaceSensor"
+                       asp-route-id="@Model.OldSensorId"
+                       class="btn btn-outline-primary">
+
+                        Оновити список
+
+                    </a>
+
+                </div>
+            }
+            else
+            {
+                <label asp-for="NewSensorId"
+                       class="form-label">
+
+                    Датчик для заміни
+
+                </label>
+
+                <select asp-for="NewSensorId"
+                        class="form-select"
+                        required>
+
+                    <option value="">
+                        Оберіть новий датчик
+                    </option>
+
+                    @foreach (var item in Model.Candidates)
+                    {
+                        <option value="@item.DeviceId">
+
+                            @item.DeviceCode — @item.Name
+                            (@item.MinValue.ToString("0.###")
+                            –
+                            @item.MaxValue.ToString("0.###")
+                            @Model.Unit)
+
+                        </option>
+                    }
+
+                </select>
+
+                <span asp-validation-for="NewSensorId"
+                      class="text-danger">
+                </span>
+            }
+
+        </div>
+
+        <div class="alert alert-warning">
+
+            <h5>Наслідки операції</h5>
+
+            <ul class="mb-0">
+
+                <li>
+                    Попередню прив'язку буде завершено.
+                </li>
+
+                <li>
+                    Старий датчик буде деактивовано.
+                </li>
+
+                <li>
+                    Новий датчик буде підключено
+                    до світильника @Model.LuminaireCode.
+                </li>
+
+                <li>
+                    Використовуватимуться параметри
+                    нового датчика.
+                </li>
+
+                <li>
+                    Інші датчики та конфігурація
+                    світильника не змінюватимуться.
+                </li>
+
+                <li>
+                    Усі історичні вимірювання
+                    будуть збережені.
+                </li>
+
+            </ul>
+
+        </div>
+
+        <div class="card p-4 mb-3">
+
+            <label asp-for="Reason"
+                   class="form-label">
+
+                Причина заміни датчика
+
+            </label>
+
+            <textarea asp-for="Reason"
+                      class="form-control"
+                      maxlength="1000"
+                      rows="3"
+                      required
+                      placeholder="Наприклад, несправність датчика">
+            </textarea>
+
+            <span asp-validation-for="Reason"
+                  class="text-danger">
+            </span>
+
+            <hr />
+
+            <div class="form-check">
+
+                <input asp-for="Confirmed"
+                       class="form-check-input"
+                       required />
+
+                <label asp-for="Confirmed"
+                       class="form-check-label">
+
+                    Я ознайомився з наслідками
+                    та підтверджую заміну.
+
+                </label>
+
+            </div>
+
+        </div>
+
+        <div class="alert alert-secondary">
+
+            Операція змінює конфігурацію в системі.
+            Фізичне підключення та працездатність
+            нового датчика потребують підтвердження.
+
+        </div>
+
+        <div class="d-flex flex-wrap gap-2">
+
+            <button type="submit"
+                    class="btn btn-danger"
+                    disabled="@(!Model.CanReplace || editConflict)">
+
+                Підтвердити заміну
+
+            </button>
+
+            <a asp-controller="SensorAssignments"
+               asp-action="Edit"
+               asp-route-id="@Model.OldSensorId"
+               class="btn btn-outline-secondary">
+
+                Скасувати
+
+            </a>
+
+        </div>
+
+    </form>
+
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

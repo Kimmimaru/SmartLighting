@@ -1,0 +1,367 @@
+﻿@model TerritoryFormViewModel
+
+@{
+    var entityName = Model.Kind switch
+    {
+        "City" => "міста",
+        "Street" => "вулиці",
+        "Zone" => "ділянки",
+        "Group" => "групи освітлення",
+        _ => "запису"
+    };
+
+    var isNew = Model.Id == 0;
+    var conflict = ViewData["EditConflict"] is true;
+
+    ViewData["Title"] = isNew
+        ? $"Створення {entityName}"
+        : $"Редагування {entityName}";
+}
+
+<div class="container py-4">
+
+    <a asp-action="Index"
+       asp-route-kind="@Model.Kind"
+       class="btn btn-outline-secondary mb-3">
+
+        &larr; До довідника
+
+    </a>
+
+    <h1>@ViewData["Title"]</h1>
+
+    @if (!isNew)
+    {
+        <p class="text-muted">
+            ID запису: @Model.Id
+        </p>
+    }
+
+    @if (conflict)
+    {
+        <section class="alert alert-warning text-break" role="alert">
+            <h2 class="h5">Форма застаріла. Ваші зміни не збережено.</h2>
+            @if (ViewData["Current"] is TerritoryFormViewModel current)
+            {
+                <p>Звірте дані нижче зі своїм текстом у формі. Перенесіть потрібні зміни в актуальну форму.</p>
+                <p><strong>@current.Name</strong> · @(current.IsActive ? "Активний запис" : "Неактивний запис")</p>
+                @if (current.Kind == "City")
+                {
+                    <p>@current.Region · @current.CountryCode · @current.TimeZoneId</p>
+                }
+                @if (current.Kind == "Zone")
+                {
+                    <p>Орієнтир — @current.AddressHint · Координати — @current.CenterLatitude @current.CenterLongitude</p>
+                }
+                @if (current.Kind is "Group" or "Zone")
+                {
+                    <p style="white-space:pre-wrap">Опис — @(current.Description ?? "відсутній")</p>
+                }
+                <a asp-action="Edit" asp-route-kind="@current.Kind" asp-route-id="@current.Id"
+                   target="_blank" rel="noopener">Відкрити актуальну форму в новій вкладці</a>
+            }
+            else
+            {
+                <p>Запис видалено. Нижче залишився ваш текст для копіювання.</p>
+            }
+        </section>
+    }
+    <div class="card p-4 mt-3">
+
+        <form data-passport asp-action="Edit" method="post">
+
+            <input asp-for="Id" type="hidden" />
+            <input asp-for="Kind" type="hidden" />
+            <input asp-for="Stamp" type="hidden" />
+
+            <div asp-validation-summary="All"
+                 class="text-danger mb-3">
+            </div>
+            @if (!isNew && !conflict)
+            {
+                @await Html.PartialAsync("_Activity", (Model.Kind,Model.Id,Model.IsActive))
+            }
+
+            <div class="row g-3">
+
+                <!-- Спільні поля -->
+
+                <div class="col-12">
+
+                    <label asp-for="Name"
+                           class="form-label">
+                        Назва
+                    </label>
+
+                    <input asp-for="Name"
+                           class="form-control"
+                           maxlength="@(Model.Kind is "City" or "Group"
+                               ? 150 : 200)" />
+
+                    <span asp-validation-for="Name"
+                          class="text-danger">
+                    </span>
+
+                </div>
+
+                <!-- Поля міста -->
+                @if (Model.Kind == "City")
+                {
+                    <div class="col-md-6">
+
+                        <label asp-for="Region"
+                               class="form-label">
+                            Регіон
+                        </label>
+
+                        <input asp-for="Region"
+                               class="form-control"
+                               maxlength="150"
+                               placeholder="Наприклад, Київська область" />
+
+                        <span asp-validation-for="Region"
+                              class="text-danger">
+                        </span>
+
+                    </div>
+
+                    <div class="col-md-6">
+
+                        <label asp-for="CountryCode"
+                               class="form-label">
+                            Код країни
+                        </label>
+
+                        <input asp-for="CountryCode"
+                               class="form-control"
+                               maxlength="2"
+                               placeholder="UA" />
+
+                        <span asp-validation-for="CountryCode"
+                              class="text-danger">
+                        </span>
+
+                    </div>
+
+                    <div class="col-12">
+
+                        <label asp-for="TimeZoneId"
+                               class="form-label">
+                            Ідентифікатор часового поясу
+                        </label>
+
+                        <input asp-for="TimeZoneId"
+                               class="form-control"
+                               maxlength="100" />
+
+                        <div class="form-text">
+                            Для України — FLE Standard Time.
+                        </div>
+
+                        <span asp-validation-for="TimeZoneId"
+                              class="text-danger">
+                        </span>
+
+                    </div>
+                }
+
+                <!-- Місто для вулиці або ділянки -->
+                @if (Model.Kind is "Street" or "Zone")
+                {
+                    <div class="col-12">
+
+                        <label asp-for="CityId"
+                               class="form-label">
+                            Місто
+                        </label>
+
+                        <select asp-for="CityId"
+                                asp-items="Model.Cities"
+                                class="form-select"
+                                disabled="@(!isNew)">
+
+                            <option value="">Оберіть місто</option>
+
+                        </select>
+
+                        <span asp-validation-for="CityId"
+                              class="text-danger">
+                        </span>
+
+                    </div>
+                }
+
+                <!-- Поля ділянки -->
+                @if (Model.Kind == "Zone")
+                {
+                    <div class="col-12">
+
+                        <label asp-for="StreetId"
+                               class="form-label">
+                            Вулиця
+                        </label>
+
+                        <select asp-for="StreetId"
+                                asp-items="Model.Streets"
+                                class="form-select"
+                                disabled="@(!isNew)">
+
+                            <option value="">Без вулиці</option>
+
+                        </select>
+
+                        <span asp-validation-for="StreetId"
+                              class="text-danger">
+                        </span>
+
+                        <div class="form-text">
+                            Для парків та окремих територій
+                            вулиця не є обов'язковою.
+                        </div>
+
+                    </div>
+
+                    <div class="col-12">
+
+                        <label asp-for="AddressHint"
+                               class="form-label">
+                            Адресний орієнтир
+                        </label>
+
+                        <input asp-for="AddressHint"
+                               class="form-control"
+                               maxlength="300" />
+
+                    </div>
+
+                    <div class="col-md-6">
+
+                        <label asp-for="CenterLatitude"
+                               class="form-label">
+                            Широта центру ділянки
+                        </label>
+
+                        <input asp-for="CenterLatitude"
+                               class="form-control"
+                               placeholder="50.394068" />
+
+                        <span asp-validation-for="CenterLatitude"
+                              class="text-danger">
+                        </span>
+
+                    </div>
+
+                    <div class="col-md-6">
+
+                        <label asp-for="CenterLongitude"
+                               class="form-label">
+                            Довгота центру ділянки
+                        </label>
+
+                        <input asp-for="CenterLongitude"
+                               class="form-control"
+                               placeholder="30.485900" />
+
+                        <span asp-validation-for="CenterLongitude"
+                              class="text-danger">
+                        </span>
+
+                    </div>
+
+                    <div class="col-12">
+
+                        <div class="form-text">
+                            Координати необов'язкові.
+                            Вкажіть обидва значення або залиште
+                            обидва поля порожніми.
+                        </div>
+
+                    </div>
+                }
+
+                <!-- Поля групи -->
+                @if (Model.Kind == "Group")
+                {
+                    <div class="col-12">
+
+                        <label asp-for="ZoneId"
+                               class="form-label">
+                            Ділянка освітлення
+                        </label>
+
+                        <select asp-for="ZoneId"
+                                asp-items="Model.Zones"
+                                class="form-select"
+                                disabled="@(!isNew)">
+
+                            <option value="">Оберіть ділянку</option>
+
+                        </select>
+
+                        <span asp-validation-for="ZoneId"
+                              class="text-danger">
+                        </span>
+
+                    </div>
+
+                    <div class="col-12">
+
+                        <div class="alert alert-secondary mb-0">
+                            Призначення профілю освітлення
+                            виконується окремо.
+                        </div>
+
+                    </div>
+                }
+
+                <!-- Опис -->
+                @if (Model.Kind is "Zone" or "Group")
+                {
+                    <div class="col-12">
+
+                        <label asp-for="Description"
+                               class="form-label">
+                            Опис
+                        </label>
+
+                        <textarea asp-for="Description"
+                                  class="form-control"
+                                  rows="4"
+                                  maxlength="1000">
+                        </textarea>
+
+                    </div>
+                }
+
+                
+
+                <div class="col-12 mt-4 d-flex flex-wrap gap-2">
+
+                    <button type="submit" disabled="@conflict"
+                            class="btn btn-primary">
+
+                        @(isNew ? "Створити" : "Зберегти зміни")
+
+                    </button>
+
+                    <a asp-action="Index"
+                       asp-route-kind="@Model.Kind"
+                       class="btn btn-outline-secondary">
+
+                        Скасувати
+
+                    </a>
+
+                </div>
+
+            </div>
+
+        </form>
+
+    </div>
+
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

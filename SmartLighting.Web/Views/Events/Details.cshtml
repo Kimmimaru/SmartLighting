@@ -1,0 +1,129 @@
+@model EventCard
+@using System.Security.Claims
+@{
+    var i=Model.Incident;
+    var last=Model.Jobs.LastOrDefault();
+    var dispatcher=User.IsInRole("Dispatcher");
+    var canAct=dispatcher && Model.Test && i.ResolvedAt==null;
+    var active=RepairRules.Active(last);
+    var available=last!=null && Model.Staff.GetValueOrDefault(last.TechnicianUserId)?.Technician==true;
+    var status=RepairRules.Status(i,last,available);
+    var candidates=Model.Staff.Values.Where(p=>p.Technician && (!active || last!.TechnicianUserId!=p.Id)).ToList();
+    var version=RepairRules.Version(last);
+    ViewData["Title"]=$"Подія №{i.IncidentId}";
+    string At(DateTime value) => KyivTime.Local(value).ToString("dd.MM.yyyy HH:mm:ss");
+    var timeline = new List<(DateTime At,string Title,string Detail)> { (i.OpenedAt,"Зареєстровано подію",i.Description) };
+    if(i.AcknowledgedAt is DateTime ack){ timeline.Add((ack,"Сповіщення підтверджено",Model.Names.Employee(i.AcknowledgedByUserId,ack))); }
+    var me=User.FindFirstValue(ClaimTypes.NameIdentifier);
+    foreach (var job in Model.Jobs)
+    {
+        var own=job.TechnicianUserId.ToString()==me;
+        timeline.Add((job.AssignedAt,$"Призначено техніка · №{job.AssignmentId}",
+            $"{Model.Names.Employee(job.DispatcherUserId,job.AssignedAt)} → {Model.Names.Employee(job.TechnicianUserId,job.AssignedAt)}" + (dispatcher || own ? " · "+job.Comment : "")));
+        if(job.CancelledAt is DateTime cancelled)
+            timeline.Add((cancelled,"Призначення скасовано", Model.Names.Employee(job.CancelledByUserId,cancelled)+(dispatcher || own ? " · "+job.CancelReason : "")));
+        if(job.ReportedAt is DateTime reported)
+            timeline.Add((reported,"Технік повідомив про ремонт",Model.Names.Employee(job.TechnicianUserId,reported)));
+        if(job.FailedAgainAt is DateTime failure)
+            timeline.Add((failure,"Збій триває","Після відмітки зафіксовано повторний збій."));
+    }
+    if(i.ResolvedAt is DateTime resolved) timeline.Add((resolved,"Відновлення підтверджено",i.ResolutionDetails ?? ""));
+}
+<div class="page-head"><h1>@ViewData["Title"]</h1><a asp-action="Index">Усі події</a></div>
+<div class="actions mb-4">
+    @if(i.Device.DeviceType==2)
+    { <a asp-controller="Equipment" asp-action="Details" asp-route-id="@i.DeviceId">@i.Device.DeviceCode</a> }
+    else if(i.Device.DeviceType==1)
+    { <a asp-controller="Equipment" asp-action="Devices" asp-route-controllerId="@i.DeviceId" asp-fragment="controllers">@i.Device.DeviceCode</a> }
+    else
+    { <a asp-controller="Equipment" asp-action="Devices" asp-route-sensorId="@i.DeviceId" asp-fragment="sensors">@i.Device.DeviceCode</a> }
+    <span>Пристрій №@i.DeviceId</span>
+    <span class="status @(i.ResolvedAt!=null?"good":i.Severity=="Critical"?"bad":"")">@RepairRules.Severity(i.Severity)</span>
+</div>
+<partial name="_EquipmentLocation" model="Model.Location" />
+@if(!Model.Ready){ <partial name="Unavailable" /> }
+<div class="row g-3">
+    <div class="col-lg-7">
+        <section class="surface">
+            <h2>Історія події</h2>
+            <ol class="timeline">
+            @foreach(var item in timeline.OrderBy(t=>t.At))
+            {
+                <li><small>@At(item.At)</small><div><strong>@item.Title</strong><div>@item.Detail</div></div></li>
+            }
+            </ol>
+            @foreach(var record in i.MaintenanceRecords.Where(r=>dispatcher || r.TechnicianUserId.ToString()==me))
+            {
+                <article class="alert alert-secondary">
+                    <strong>Робота №@record.MaintenanceId · @record.WorkType</strong>
+                    <p>@At(record.PerformedAt) · @Model.Names.Employee(record.TechnicianUserId,record.PerformedAt)</p>
+                    <p class="small">Місце на час роботи · @Model.Locations[new EquipmentPoint(record.DeviceId,record.PerformedAt)].Historical</p>
+                    @if(record.UpdatedAt is DateTime edited){ <small>Виправлено @At(edited)</small> }
+                    <p>@record.Description</p><strong>Результат</strong> · @record.Result
+                </article>
+            }
+        </section>
+    </div>
+    <div class="col-lg-5">
+        <section class="surface">
+            <h2>@i.Description</h2>
+            <p>Виявлень @i.OccurrenceCount · Востаннє @At(i.LastDetectedAt)</p>
+            <p class="status @(i.ResolvedAt!=null?"good":last?.FailedAgainAt!=null?"bad":"")">@status</p>
+            @if (active && i.ResolvedAt==null)
+            { <p>Виконавець зараз · @Model.CurrentName(last!.TechnicianUserId)</p> }
+            @if (last?.ReportedAt!=null && i.ResolvedAt==null && last.FailedAgainAt==null)
+            { <p class="alert alert-warning">Технік повідомив про ремонт. Нового підтвердження справності ще немає.</p> }
+            <div class="actions mb-3">
+                <a class="btn btn-outline-secondary" asp-controller="Operations" asp-action="Index" asp-route-lamp="@Model.Location.CurrentLampId">@(Model.Location.CurrentLampId!=null?"На карту":"Карта міста")</a>
+                @if (canAct && i.AcknowledgedAt==null)
+                {
+                    <form asp-action="Change" asp-route-id="@i.IncidentId" method="post">
+                        <input type="hidden" name="kind" value="ack" />
+                        <button class="btn btn-outline-primary">Підтвердити сповіщення</button>
+                    </form>
+                }
+                @if(last!=null && last.TechnicianUserId.ToString()==me && User.IsInRole("Technician"))
+                { <a asp-controller="Tasks" asp-action="Details" asp-route-id="@last.AssignmentId">Моє завдання №@last.AssignmentId</a> }
+            </div>
+            @if(canAct && Model.Ready && RepairRules.CanAssign(i,last))
+            {
+                @if(candidates.Count==0)
+                { <p class="alert alert-warning">Немає доступного техніка. Зверніться до адміністратора.</p> }
+                else
+                {
+                    <form method="post" asp-action="Change" asp-route-id="@i.IncidentId" class="job-dialog"
+                          data-heading="@(active?"Перепризначити техніка":"Призначити техніка")"
+                          data-summary="№@i.IncidentId · @i.Device.DeviceCode · Для виїзду зараз · @Model.Location.Current · @RepairRules.Severity(i.Severity) · @i.Description">
+                        <input type="hidden" name="kind" value="assign" />
+                        <input type="hidden" name="version" value="@version" />
+                        <fieldset class="d-grid gap-3">
+                            <label>Виконавець<select name="technician" class="form-select" required>
+                                <option value="">Виберіть техніка</option>
+                                @foreach(var p in candidates)
+                                { <option value="@p.Id">@p.FullName</option> }
+                            </select></label>
+                            @if(active)
+                            { <label>Причина перепризначення<input class="form-control" name="reason" required maxlength="500" pattern=".*\S.*" /></label> }
+                            <label>Коментар для техніка<textarea class="form-control" name="comment" rows="3" maxlength="1000"></textarea></label>
+                            <div class="alert alert-info">
+                                @if(i.AcknowledgedAt==null){<span>Призначення також підтвердить нове сповіщення.</span>}
+                                Завдання з’явиться в кабінеті.
+                            </div>
+                        </fieldset>
+                        <button class="btn btn-primary">Призначити техніка</button>
+                    </form>
+                }
+                @if(active)
+                {
+                    <form method="post" asp-action="Change" asp-route-id="@i.IncidentId" class="job-dialog mt-3"
+                        data-heading="Скасувати призначення" data-summary="Виконавець більше не зможе завершити це завдання. Історію буде збережено.">
+                        <input type="hidden" name="kind" value="cancel" />
+                        <input type="hidden" name="version" value="@version" />
+                        <fieldset><label>Причина скасування<input class="form-control" name="reason" required maxlength="500" pattern=".*\S.*" /></label></fieldset>
+                        <button class="btn btn-outline-danger">Скасувати призначення</button>
+                    </form>
+                }
+            }
+        </section>
+    </div>
+</div>

@@ -1,0 +1,29 @@
+.help-page { max-width: 64rem; margin-inline: auto }
+.help-page .page-head { justify-content: space-between; margin-bottom: .4rem }
+.help-page .page-head h1 { margin: 0 }
+.help-page section { margin-top: 1.65rem }
+.help-page h2 { font-size: 1.2rem; margin-bottom: .8rem; font-weight: 650 }
+.help-page .surface { padding: 0 }
+.help-page details + details { border-top: 1px solid var(--line) }
+.help-page summary {
+    padding: 1rem 1.3rem; display: flex; align-items: center; gap: 1rem;
+    justify-content: space-between; color: var(--ink); border-radius: .65rem;
+}
+.help-page summary::-webkit-details-marker { display: none }
+.help-page summary::after {
+    content: ""; width: .55rem; height: .55rem; flex: none;
+    border-right: 2px solid var(--muted); border-bottom: 2px solid var(--muted);
+    transform: rotate(45deg); margin: 0 .25rem .3rem 0;
+}
+.help-page summary:hover, .help-page details[open] summary { background: #edf4ff; color: #144e94 }
+.help-page summary:focus-visible { outline: 3px solid #105abb; outline-offset: -3px }
+.help-page details[open] summary { border-bottom-left-radius: 0; border-bottom-right-radius: 0 }
+.help-page details[open] summary::after { transform: rotate(225deg); margin-bottom: -.25rem }
+.help-page ol { margin: 1rem 1.35rem .8rem; padding-left: 1.35rem }
+.help-page li { padding-left: .3rem; margin-bottom: .4rem }
+.help-page li::marker { color: #105abb; font-weight: 600 }
+.help-page details p { margin: .8rem 1.35rem 1.15rem; color: var(--muted); padding-left: .9rem; border-left: 3px solid var(--accent) }
+@media(max-width:575px) {
+    .help-page summary { padding: .85rem }
+    .help-page ol, .help-page details p { margin-inline: .85rem }
+}

@@ -1,0 +1,22 @@
+@model EventList
+@{ ViewData["Title"]="Події"; }
+<h1>Події</h1>
+<nav class="tabs" aria-label="Події">
+@foreach(var (key,name) in new[]{("open","Активні"),("new","Непідтверджені"),("closed","Завершені")})
+{
+    <a asp-action="Index" asp-route-filter="@key" asp-route-search="@Model.Search" aria-current="@(Model.Filter==key?"page":null)">@name</a>
+}
+</nav>
+@if(!Model.Ready){ <partial name="Unavailable" /> }
+<section class="surface">
+    @await Html.PartialAsync("_RepairList",(Model.Search,Model.Filter,Model.Page,Model.Items.Count>20))
+    @if (Model.Items.Count==0) { <p>Подій немає. Перевірте пошук або виберіть інший розділ.</p> }
+    @foreach(var i in Model.Items.Take(20))
+    {
+        <a class="case-row" asp-action="Details" asp-route-id="@i.IncidentId">
+            <div><strong>№@i.IncidentId · @i.Device.DeviceCode</strong><div>@i.Description</div></div>
+            <span class="status @(i.ResolvedAt!=null?"good":i.Severity=="Critical"?"bad":"")">@(i.ResolvedAt!=null?"Завершено":i.AcknowledgedAt==null?"Нова":"Підтверджено")</span>
+            <small>@RepairRules.Severity(i.Severity) · @KyivTime.Local(i.OpenedAt).ToString("dd.MM.yyyy HH:mm") ›</small>
+        </a>
+    }
+</section>

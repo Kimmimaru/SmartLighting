@@ -1,0 +1,32 @@
+@model List<SmartLighting.Domain.Entities.VwMaintenanceHistory>
+@{ViewData["Title"]="Мої роботи"; var n = (int)ViewData["Page"]!;}
+<div class="d-flex flex-wrap gap-3 align-items-center justify-content-between py-3">
+<h1 class="h3">Мої роботи</h1><a class="btn btn-primary" asp-action="Edit">Додати роботу</a></div>
+
+<a class="back" asp-controller="Tasks" asp-action="Index">‹ Мої завдання</a>
+<form class="d-flex gap-2 mb-3"><input class="form-control" name="search" value="@ViewData["Search"]" placeholder="Код пристрою, робота або результат"/><button class="btn btn-outline-primary">Знайти</button></form>
+@if (Model.Count == 0) { <p>За цими умовами робіт немає. Для профілактики виберіть «Додати роботу». Для ремонту відкрийте завдання.</p> }
+@{
+    var names = (HistoryNames)ViewData["Names"]!;
+    var locations = (Dictionary<EquipmentPoint,EquipmentLocation>)ViewData["Locations"]!;
+}
+@foreach (var item in Model.Take(25))
+{
+    var place = locations[new EquipmentPoint(item.DeviceId,item.PerformedAt)];
+    <article class="card p-3 mb-2 text-break"><div class="d-flex gap-2 justify-content-between">
+    <h2 class="h5">@item.DeviceCode · @item.WorkType</h2><a asp-action="Edit" asp-route-id="@item.MaintenanceId">Виправити</a></div>
+    <small>@KyivTime.Local(item.PerformedAt).ToString("dd.MM.yyyy HH:mm:ss") · Київ · №@item.MaintenanceId
+    @if (item.IncidentId != null) { <a asp-controller="Events" asp-action="Details" asp-route-id="@item.IncidentId"> · Подія №@item.IncidentId</a> }
+    @if (item.UpdatedAt != null) { <span> · Виправлено</span> }</small>
+    <details class="mt-2 small">
+        <summary>Місце та виконавець на час роботи</summary>
+        <p>Виконавець тоді · @names.Employee(item.TechnicianUserId,item.PerformedAt)</p>
+        <p>Виконавець зараз · @item.FirstName @item.LastName</p>
+        <p>@place.HistoricalDevice · @place.Historical</p>
+        <p class="text-muted">Зараз · @place.CurrentDevice · @place.Current</p>
+        @if(place.Replacement != null){<p>@place.Replacement</p>}
+    </details>
+    <p class="mt-2">@item.Description</p><strong>@item.Result</strong></article>
+}
+@if (n > 1) { <a class="btn btn-outline-secondary" asp-route-page="@(n-1)" asp-route-search="@ViewData["Search"]">Назад</a> }
+@if (Model.Count > 25) { <a class="btn btn-outline-secondary" asp-route-page="@(n+1)" asp-route-search="@ViewData["Search"]">Далі</a> }

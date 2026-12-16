@@ -1,0 +1,128 @@
+﻿@model SmartLighting.Web.Models.CreateEmployeeViewModel
+
+@{
+    ViewData["Title"] = "Новий працівник";
+}
+
+<div class="container py-4"
+     style="max-width: 750px;">
+
+    <h1 class="mb-4">Новий працівник</h1>
+
+    <form asp-action="Create" method="post">
+
+        <div asp-validation-summary="All"
+             class="text-danger"></div>
+
+        <div class="card p-4 mb-3">
+
+            <h4 class="mb-3">Персональні дані</h4>
+
+            <div class="mb-3">
+                <label asp-for="LastName"
+                       class="form-label"></label>
+                <input asp-for="LastName"
+                       class="form-control" />
+            </div>
+
+            <div class="mb-3">
+                <label asp-for="FirstName"
+                       class="form-label"></label>
+                <input asp-for="FirstName"
+                       class="form-control" />
+            </div>
+
+            <div class="mb-3">
+                <label asp-for="MiddleName"
+                       class="form-label"></label>
+                <input asp-for="MiddleName"
+                       class="form-control" />
+            </div>
+
+            <div>
+                <label asp-for="Email"
+                       class="form-label"></label>
+                <input asp-for="Email"
+                       class="form-control" />
+            </div>
+
+        </div>
+
+        <div class="card p-4 mb-3">
+
+            <h4 class="mb-3">Облікові дані</h4>
+
+            <div class="mb-3">
+                <label asp-for="UserName"
+                       class="form-label"></label>
+                <input asp-for="UserName"
+                       class="form-control"
+                       autocomplete="off" />
+            </div>
+
+            <div>
+                <label asp-for="Password"
+                       class="form-label"></label>
+                <input asp-for="Password"
+                       class="form-control"
+                       autocomplete="new-password" />
+
+                <div class="form-text">
+                    Мінімум 8 символів, великі та малі
+                    латинські літери, цифри та спеціальні символи.
+                </div>
+            </div>
+
+        </div>
+
+        <div class="card p-4 mb-4">
+
+            <h4 class="mb-3">Ролі працівника</h4>
+
+            @foreach (var role in
+                SmartLighting.Web.Models.CreateEmployeeViewModel.AvailableRoles)
+            {
+                <div class="form-check mb-2">
+
+                    <input type="checkbox"
+                           name="Roles"
+                           value="@role"
+                           id="role-@role"
+                           checked="@(Model.Roles.Contains(role))"
+                           class="form-check-input" />
+
+                    <label for="role-@role"
+                           class="form-check-label">
+
+                        @(role switch
+                        {
+                            "Administrator" => "Адміністратор",
+                            "Dispatcher" => "Диспетчер",
+                            "Technician" => "Технічний працівник",
+                            _ => role
+                        })
+
+                    </label>
+
+                </div>
+            }
+
+            <div class="form-text">
+                Працівнику можна призначити декілька ролей.
+            </div>
+
+        </div>
+
+        <button type="submit"
+                class="btn btn-primary">
+            Створити працівника
+        </button>
+
+        <a asp-action="Index"
+           class="btn btn-outline-secondary">
+            Скасувати
+        </a>
+
+    </form>
+
+</div>

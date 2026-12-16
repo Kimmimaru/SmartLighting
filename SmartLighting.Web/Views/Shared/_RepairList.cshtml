@@ -1,0 +1,15 @@
+@model (string? Search, string Filter, int Page, bool More)
+<form method="get" class="actions mb-3">
+    <input type="hidden" name="filter" value="@Model.Filter" />
+    <input type="search" name="search" class="form-control flex-grow-1 w-auto" value="@Model.Search" maxlength="100" placeholder="Код пристрою або номер" aria-label="Код пристрою або номер" />
+    <button class="btn btn-outline-primary">Знайти</button>
+    <a asp-action="Index" asp-route-filter="@Model.Filter">Скинути</a>
+</form>
+@if (Model.Page>1 || Model.More)
+{
+    <nav class="pager" aria-label="Сторінки">
+        <span>Сторінка @Model.Page</span>
+        @if (Model.Page>1) { <a class="btn btn-outline-secondary" asp-action="Index" asp-route-page="@(Model.Page-1)" asp-route-search="@Model.Search" asp-route-filter="@Model.Filter">‹ Назад</a> }
+        @if (Model.More) { <a class="btn btn-outline-secondary" asp-action="Index" asp-route-page="@(Model.Page+1)" asp-route-search="@Model.Search" asp-route-filter="@Model.Filter">Далі ›</a> }
+    </nav>
+}

@@ -1,0 +1,265 @@
+﻿@model TerritoryIndexViewModel
+
+@{
+    ViewData["Title"] = "Територіальні довідники";
+
+    var tabs = new[]
+    {
+        new { Kind = "City", Title = "Міста" },
+        new { Kind = "Street", Title = "Вулиці" },
+        new { Kind = "Zone", Title = "Ділянки" },
+        new { Kind = "Group", Title = "Групи освітлення" }
+    };
+
+    var title = Model.Kind switch
+    {
+        "City" => "Міста",
+        "Street" => "Вулиці",
+        "Zone" => "Ділянки",
+        "Group" => "Групи освітлення",
+        _ => "Довідник"
+    };
+
+    var parentTitle = Model.Kind switch
+    {
+        "City" => "Регіон",
+        "Street" => "Місто",
+        "Zone" => "Місто та вулиця",
+        "Group" => "Ділянка",
+        _ => "Належність"
+    };
+}
+
+<div class="container-fluid py-4">
+
+    <a asp-controller="Equipment"
+       asp-action="Index"
+       class="btn btn-outline-secondary mb-3">
+        &larr; До реєстру обладнання
+    </a>
+
+    <h1>Територіальні довідники</h1>
+
+    <p class="text-muted">
+        Керування територіальною структурою
+        системи вуличного освітлення.
+    </p>
+
+    
+
+    <div class="alert alert-secondary">
+        Деактивація зберігає історію. Перелік змін можна перевірити до підтвердження. Назавжди можна видалити лише неактивні записи без історії використання.
+    </div>
+
+    <div class="d-flex flex-wrap gap-2 mb-4">
+
+        @foreach (var tab in tabs)
+        {
+            <a asp-action="Index"
+               asp-route-kind="@tab.Kind"
+               class="btn @(tab.Kind == Model.Kind
+                   ? "btn-primary"
+                   : "btn-outline-primary")">
+
+                @tab.Title
+
+            </a>
+        }
+
+    </div>
+
+    <div class="row g-3 mb-4">
+
+        <div class="col-md-4">
+            <div class="card p-3">
+                <small class="text-muted">Усього записів</small>
+                <h3 class="mb-0">@Model.Items.Count</h3>
+            </div>
+        </div>
+
+        <div class="col-md-4">
+            <div class="card p-3">
+                <small class="text-muted">Активні</small>
+                <h3 class="text-success mb-0">
+                    @Model.Items.Count(i => i.IsActive)
+                </h3>
+            </div>
+        </div>
+
+        <div class="col-md-4">
+            <div class="card p-3">
+                <small class="text-muted">Неактивні</small>
+                <h3 class="text-secondary mb-0">
+                    @Model.Items.Count(i => !i.IsActive)
+                </h3>
+            </div>
+        </div>
+
+    </div>
+
+    <div class="card p-3 mb-4">
+
+        <div class="d-flex justify-content-between
+            align-items-center flex-wrap gap-2 mb-3">
+
+            <h4 class="mb-0">@title</h4>
+
+            <a asp-action="Edit"
+               asp-route-kind="@Model.Kind"
+               asp-route-id="0"
+               class="btn btn-success">
+
+                + Додати запис
+
+            </a>
+
+        </div>
+
+        <div class="table-responsive">
+
+            <table class="table table-striped
+                table-hover align-middle">
+
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>Назва</th>
+                        <th>@parentTitle</th>
+                        <th>Додаткова інформація</th>
+                        <th>Статус</th>
+                        <th>Дії</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+
+                    @foreach (var item in Model.Items)
+                    {
+                        <tr>
+
+                            <td>@item.Id</td>
+
+                            <td>
+
+                                <a asp-action="Edit"
+                                   asp-route-kind="@Model.Kind"
+                                   asp-route-id="@item.Id"
+                                   class="fw-bold text-decoration-none">
+
+                                    @item.Name
+
+                                </a>
+
+                            </td>
+
+                            <td>
+                                @(item.Parent ?? "—")
+                            </td>
+
+                            <td>
+                                @(item.Details ?? "—")
+                            </td>
+
+                            <td>
+
+                                @if (item.IsActive)
+                                {
+                                    <span class="badge bg-success">
+                                        Активний
+                                    </span>
+                                }
+                                else
+                                {
+                                    <span class="badge bg-secondary">
+                                        Неактивний
+                                    </span>
+                                }
+
+                            </td>
+
+                            <td>
+
+                                <div class="d-flex flex-wrap gap-2">
+
+                                    <a asp-action="Edit"
+                                       asp-route-kind="@Model.Kind"
+                                       asp-route-id="@item.Id"
+                                       class="btn btn-sm btn-outline-primary">
+
+                                        Редагувати
+
+                                    </a>
+
+                                    @if (Model.Kind == "City")
+                                    {
+                                        <a asp-controller="Equipment"
+                                           asp-action="Index"
+                                           asp-route-cityId="@item.Id"
+                                           class="btn btn-sm btn-outline-secondary">
+                                            Світильники
+                                        </a>
+                                    }
+                                    else if (Model.Kind == "Street")
+                                    {
+                                        <a asp-controller="Equipment"
+                                           asp-action="Index"
+                                           asp-route-streetId="@item.Id"
+                                           class="btn btn-sm btn-outline-secondary">
+                                            Світильники
+                                        </a>
+                                    }
+                                    else if (Model.Kind == "Zone")
+                                    {
+                                        <a asp-controller="Equipment"
+                                           asp-action="Index"
+                                           asp-route-zoneId="@item.Id"
+                                           class="btn btn-sm btn-outline-secondary">
+                                            Світильники
+                                        </a>
+                                    }
+                                    else if (Model.Kind == "Group")
+                                    {
+                                        <a asp-controller="Equipment"
+                                           asp-action="Index"
+                                           asp-route-groupId="@item.Id"
+                                           class="btn btn-sm btn-outline-secondary">
+                                            Світильники
+                                        </a>
+                                    }
+
+                                </div>
+
+                            </td>
+
+                        </tr>
+                    }
+
+                    @if (Model.Items.Count == 0)
+                    {
+                        <tr>
+                            <td colspan="6"
+                                class="text-center text-muted py-4">
+
+                                Записів поки немає.
+
+                            </td>
+                        </tr>
+                    }
+
+                </tbody>
+
+            </table>
+
+        </div>
+
+    </div>
+
+    <a asp-controller="Home"
+       asp-action="Index"
+       class="btn btn-outline-secondary">
+
+        На головну
+
+    </a>
+
+</div>

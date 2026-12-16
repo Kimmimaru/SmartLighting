@@ -1,0 +1,8 @@
+@model SmartLighting.Application.Cascades.CascadeRequest
+@{
+    ViewData["Title"] = "Конфлікт підтвердження";
+    var url = Url.Action("Preview", new { kind = Model.Root.Kind, id = Model.Root.Id, Model.Mode, Model.SourceId });
+}
+<div class="alert alert-warning mt-4">
+    Дані змінилися або дію заблоковано. <a href="@url" class="alert-link" data-conflict="Дію не підтверджено. Перевірте актуальний склад і блокування.">Оновити перегляд</a>
+</div>

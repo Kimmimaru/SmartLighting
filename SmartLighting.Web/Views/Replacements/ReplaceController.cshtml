@@ -1,0 +1,335 @@
+﻿@model ControllerReplacementViewModel
+
+@{
+    ViewData["Title"] = "Заміна контролера";
+
+    var editConflict =
+        ViewData["EditConflict"] is true;
+}
+
+<div class="container py-4">
+
+    <a asp-controller="Equipment"
+       asp-action="Devices"
+       asp-fragment="controllers"
+       class="btn btn-outline-secondary mb-3">
+
+        &larr; До реєстру контролерів
+
+    </a>
+
+    <h1>Заміна контролера</h1>
+
+    @if (TempData["ControllerReplacementError"]
+        is string error)
+    {
+        <div class="alert alert-danger">
+            @error
+        </div>
+    }
+
+    @if (editConflict)
+    {
+        <div class="alert alert-warning">
+
+            План заміни змінився. Заміну не виконано.
+
+            <a asp-action="ReplaceController"
+               asp-route-id="@Model.OldControllerId"
+               class="alert-link" data-conflict="Дані змінилися після відкриття форми. Оновіть сторінку перед продовженням.">
+
+                Оновити дані
+
+            </a>
+
+        </div>
+
+        }
+
+    <!-- Поточний контролер -->
+
+    <div class="card p-3 mb-3">
+
+        <small class="text-muted">
+            Контролер, який замінюється
+        </small>
+
+        <h4>@Model.OldDeviceCode</h4>
+
+        <div>
+            Прошивка:
+            @(Model.FirmwareVersion ?? "Не зазначено")
+        </div>
+
+        <div class="text-muted">
+            Світильників: @Model.Luminaires.Count |
+            Датчиків: @Model.Luminaires.Sum(l => l.SensorCount)
+        </div>
+
+    </div>
+
+    @if (Model.Blockers.Count > 0)
+    {
+        <div class="alert alert-danger">
+
+            <strong>Заміна наразі неможлива.</strong>
+
+            <ul class="mb-0 mt-2">
+
+                @foreach (var blocker in Model.Blockers)
+                {
+                    <li>@blocker</li>
+                }
+
+            </ul>
+
+        </div>
+    }
+
+    <form asp-action="ReplaceController" method="post">
+
+        <input asp-for="OldControllerId" type="hidden" />
+        <input asp-for="Stamp" type="hidden" />
+
+        <div asp-validation-summary="All"
+             class="text-danger mb-3">
+        </div>
+
+        <!-- Новий контролер -->
+
+        <div class="card p-3 mb-3">
+
+            <h5>Новий контролер</h5>
+
+            @if (Model.Candidates.Count == 0)
+            {
+                <div class="alert alert-secondary">
+
+                    Немає доступних контролерів.
+
+                </div>
+
+                <div class="d-flex flex-wrap gap-2">
+
+                    <a asp-controller="EquipmentAdmin"
+                       asp-action="Edit"
+                       asp-route-deviceType="1"
+                       target="_blank"
+                       rel="noopener"
+                       class="btn btn-outline-success">
+
+                        Зареєструвати контролер
+
+                    </a>
+
+                    <a asp-action="ReplaceController"
+                       asp-route-id="@Model.OldControllerId"
+                       class="btn btn-outline-primary">
+
+                        Оновити список
+
+                    </a>
+
+                </div>
+            }
+            else
+            {
+                <label asp-for="NewControllerId"
+                       class="form-label">
+
+                    Контролер для заміни
+
+                </label>
+
+                <select asp-for="NewControllerId"
+                        class="form-select"
+                        required>
+
+                    <option value="">
+                        Оберіть контролер
+                    </option>
+
+                    @foreach (var item in Model.Candidates)
+                    {
+                        <option value="@item.DeviceId">
+
+                            @item.DeviceCode — @item.Name
+
+                        </option>
+                    }
+
+                </select>
+
+                <span asp-validation-for="NewControllerId"
+                      class="text-danger">
+                </span>
+            }
+
+        </div>
+
+        <!-- Залежні світильники -->
+
+        <div class="card p-3 mb-3">
+
+            <details>
+
+                <summary class="fw-bold">
+
+                    Світильники для перенесення
+                    (@Model.Luminaires.Count)
+
+                </summary>
+
+                <div class="table-responsive mt-3">
+
+                    <table class="table table-striped
+                        align-middle mb-0">
+
+                        <thead>
+                            <tr>
+                                <th>Світильник</th>
+                                <th>Ділянка</th>
+                                <th>Група</th>
+                                <th>Датчики</th>
+                            </tr>
+                        </thead>
+
+                        <tbody>
+
+                            @foreach (var lamp in Model.Luminaires)
+                            {
+                                <tr>
+
+                                    <td>
+
+                                        <a asp-controller="Equipment"
+                                           asp-action="Details"
+                                           asp-route-id="@lamp.LuminaireId"
+                                           target="_blank"
+                                           rel="noopener">
+
+                                            @lamp.DeviceCode
+
+                                        </a>
+
+                                    </td>
+
+                                    <td>@lamp.ZoneName</td>
+
+                                    <td>
+                                        @(lamp.GroupName ?? "Без групи")
+                                    </td>
+
+                                    <td>@lamp.SensorCount</td>
+
+                                </tr>
+                            }
+
+                        </tbody>
+
+                    </table>
+
+                </div>
+
+            </details>
+
+        </div>
+
+        <!-- Компактне повідомлення про наслідки -->
+
+        <div class="alert alert-warning">
+
+            Старий контролер буде деактивовано.
+            Усі світильники перейдуть до нового
+            контролера без зміни прив'язок датчиків.
+
+            Історію буде збережено.
+
+            <details class="mt-2">
+
+                <summary>Докладніше</summary>
+
+                <small>
+
+                    Попередні конфігурації завершуються,
+                    а нові створюються в одній транзакції.
+                    Облікові дані старого контролера
+                    відкликаються.
+
+                    Фізичне підключення нового обладнання
+                    потребує окремого підтвердження.
+
+                </small>
+
+            </details>
+
+        </div>
+
+        <!-- Підтвердження операції -->
+
+        <div class="card p-3 mb-3">
+
+            <label asp-for="Reason"
+                   class="form-label">
+
+                Причина заміни
+
+            </label>
+
+            <textarea asp-for="Reason"
+                      class="form-control mb-2"
+                      rows="3"
+                      maxlength="1000"
+                      required
+                      placeholder="Вкажіть причину заміни">
+            </textarea>
+
+            <span asp-validation-for="Reason"
+                  class="text-danger">
+            </span>
+
+            <div class="form-check mt-3">
+
+                <input asp-for="Confirmed"
+                       class="form-check-input"
+                       required />
+
+                <label asp-for="Confirmed"
+                       class="form-check-label">
+
+                    Підтверджую заміну контролера
+
+                </label>
+
+            </div>
+
+        </div>
+
+        <div class="d-flex gap-2 flex-wrap">
+
+            <button type="submit"
+                    class="btn btn-danger"
+                    disabled="@(!Model.CanReplace || editConflict)">
+
+                Підтвердити заміну
+
+            </button>
+
+            <a asp-controller="Equipment"
+               asp-action="Devices"
+               asp-route-controllerId="@Model.OldControllerId"
+               class="btn btn-outline-secondary">
+
+                Скасувати
+
+            </a>
+
+        </div>
+
+    </form>
+
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

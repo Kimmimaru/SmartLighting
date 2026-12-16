@@ -1,0 +1,592 @@
+﻿@model DevicesRegistryViewModel
+
+@{
+    ViewData["Title"] = "Контролери та датчики";
+}
+
+@functions {
+    private static string DateText(DateTime? value)
+    {
+        return KyivTime.Local(value)?.ToString("dd.MM.yyyy HH:mm:ss")
+            ?? "Невідомо";
+    }
+
+    private static string ConnectionText(string status)
+    {
+        return status switch
+        {
+            "Online" => "На зв'язку",
+            "Offline" => "Немає зв'язку",
+            "Inactive" => "Неактивний",
+            _ => "Невідомо"
+        };
+    }
+
+    private static string ConnectionColor(string status)
+    {
+        return status switch
+        {
+            "Online" => "text-success",
+            "Offline" => "text-danger",
+            _ => "text-secondary"
+        };
+    }
+
+    private static string ActiveText(bool? active)
+    {
+        return active switch
+        {
+            true => "Активний",
+            false => "Деактивований",
+            null => "Невідомо"
+        };
+    }
+
+    private static string QualityText(string? quality)
+    {
+        return quality switch
+        {
+            "Valid" => "Валідні на момент обробки",
+            "Invalid" => "Некоректні",
+            "Stale" => "Застарілі",
+            null => "Немає вимірювань",
+            _ => AuditText.Title(quality)
+        };
+    }
+
+    private static string MeasurementText(
+        SensorRegistryItem sensor)
+    {
+        var value = sensor.LastMeasurement?.Value;
+
+        if (!value.HasValue)
+            return "Невідомо";
+
+        if (sensor.TypeCode == "MOTION")
+        {
+            if (value.Value == 0)
+                return "Рух не виявлено";
+
+            if (value.Value == 1)
+                return "Рух виявлено";
+        }
+
+        return $"{value.Value:0.######} {sensor.Unit}";
+    }
+}
+
+<div class="container-fluid py-4">
+
+    <partial name="_EquipmentTabs" />
+    <div class="alert alert-secondary">
+        Історичні вимірювання не є підтвердженням
+        поточного стану пристроїв.
+    </div>
+
+    <!-- Пошук та фільтрація -->
+
+    <div class="card p-3 mb-4">
+
+        <form asp-action="Devices" method="get">
+            <input name="tab" type="hidden" />
+
+            <input asp-for="ControllerId" type="hidden" />
+            <input asp-for="SensorId" type="hidden" />
+            <input asp-for="LuminaireId" type="hidden" />
+
+            @if (Model.ControllerId.HasValue ||
+                 Model.SensorId.HasValue ||
+                 Model.LuminaireId.HasValue)
+            {
+                <div class="alert alert-info">
+
+                    Активний фільтр пов'язаного обладнання.
+
+                    <a asp-action="Devices"
+                       class="alert-link">
+                        Показати все обладнання
+                    </a>
+
+                </div>
+            }
+
+            <div asp-validation-summary="All"
+                 class="text-danger">
+            </div>
+
+            <div class="row g-3">
+
+                <div class="col-lg-6" data-for-panel="controllers">
+
+                    <label asp-for="ControllerSearch"
+                           class="form-label">
+                        Пошук контролерів
+                    </label>
+
+                    <input asp-for="ControllerSearch"
+                           class="form-control"
+                           maxlength="300"
+                           placeholder="Код або назва" />
+
+                </div>
+
+                <div class="col-lg-6" data-for-panel="sensors">
+
+                    <label asp-for="SensorSearch"
+                           class="form-label">
+                        Пошук датчиків
+                    </label>
+
+                    <input asp-for="SensorSearch"
+                           class="form-control"
+                           maxlength="300"
+                           placeholder="Код, назва або світильник" />
+
+                </div>
+
+                <div class="col-lg-6" data-for-panel="sensors">
+
+                    <label asp-for="SensorTypeId"
+                           class="form-label">
+                        Тип датчика
+                    </label>
+
+                    <select asp-for="SensorTypeId"
+                            asp-items="Model.SensorTypes"
+                            class="form-select">
+
+                        <option value="">Усі типи</option>
+
+                    </select>
+
+                </div>
+
+                <div class="col-12 d-flex flex-wrap gap-2">
+
+                    <button type="submit"
+                            class="btn btn-primary">
+                        Застосувати фільтри
+                    </button>
+
+                    <a asp-action="Devices"
+                       class="btn btn-outline-secondary">
+                        Скинути фільтри
+                    </a>
+
+                </div>
+
+            </div>
+
+        </form>
+
+    </div>
+
+    @if (ViewData.ModelState.IsValid)
+    {
+        <!-- Статистика -->
+
+        <div class="row g-3 mb-4">
+
+            <div class="col-md-6 col-xl-3">
+                <div class="card p-3 h-100">
+
+                    <small class="text-muted">
+                        Знайдено контролерів
+                    </small>
+
+                    <h3>@Model.Controllers.Count</h3>
+
+                </div>
+            </div>
+
+            <div class="col-md-6 col-xl-3">
+                <div class="card p-3 h-100">
+
+                    <small class="text-muted">
+                        Контролери на зв'язку
+                    </small>
+
+                    <h3 class="text-success">
+                        @Model.Controllers.Count(c =>
+                            c.ConnectionStatus == "Online")
+                    </h3>
+
+                </div>
+            </div>
+
+            <div class="col-md-6 col-xl-3">
+                <div class="card p-3 h-100">
+
+                    <small class="text-muted">
+                        Контролери без зв'язку
+                    </small>
+
+                    <h3 class="text-danger">
+                        @Model.Controllers.Count(c =>
+                            c.ConnectionStatus == "Offline")
+                    </h3>
+
+                </div>
+            </div>
+
+            <div class="col-md-6 col-xl-3">
+                <div class="card p-3 h-100">
+
+                    <small class="text-muted">
+                        Знайдено датчиків
+                    </small>
+
+                    <h3>@Model.Sensors.Count</h3>
+
+                </div>
+            </div>
+
+        </div>
+
+        <!-- Реєстр контролерів -->
+
+        <div class="card p-3 mb-4" id="controllers" data-panel>
+
+            <h4>
+                Контролери (@Model.Controllers.Count)
+            </h4>
+
+            <div class="table-responsive">
+
+                <table class="table table-striped
+                    table-hover align-middle">
+
+                    <thead>
+                        <tr>
+                            <th>Контролер</th>
+                            <th>Прошивка</th>
+                            <th>Активність</th>
+                            <th>Стан зв'язку</th>
+                            <th>Останній зв'язок (Київ)</th>
+                            <th>Прив'язані світильники</th>
+                        </tr>
+                    </thead>
+
+                    <tbody>
+
+                        @foreach (var item in Model.Controllers)
+                        {
+                            <tr>
+
+                                <td>
+                                    <a asp-action="Devices"
+                                       asp-route-controllerId="@item.DeviceId"
+                                       asp-fragment="controllers"
+                                       class="text-decoration-none">
+
+                                        <strong>@item.DeviceCode</strong>
+                                        <div>@item.Name</div>
+
+                                    </a>
+
+                                    @if (User.IsInRole("Administrator"))
+                                    {
+                                        <div class="mt-2">
+
+                                            <a asp-controller="EquipmentAdmin"
+                                               asp-action="Edit"
+                                               asp-route-id="@item.DeviceId"
+                                               class="btn btn-sm btn-outline-primary">
+
+                                                Редагувати
+
+                                            </a>
+
+                                            @if (item.IsActive == true && item.LuminaireCount > 0)
+                                            {
+                                                <a asp-controller="Replacements"
+                                                   asp-action="ReplaceController"
+                                                   asp-route-id="@item.DeviceId"
+                                                   class="btn btn-sm btn-outline-warning">
+
+                                                    Замінити
+
+                                                </a>
+                                            }
+
+                                        </div>
+                                    }
+
+                                    @if (item.IsSimulated)
+                                    {
+                                        <small class="text-muted">
+                                            Віртуальний
+                                        </small>
+                                    }
+                                </td>
+
+                                <td>
+                                    @(item.FirmwareVersion ?? "Невідомо")
+                                </td>
+
+                                <td>
+                                    @ActiveText(item.IsActive)
+
+                                    @if (item.CredentialRevokedAt.HasValue)
+                                    {
+                                        <div class="text-danger small">
+                                            Доступ відкликано
+                                        </div>
+                                    }
+                                </td>
+
+                                <td class="@ConnectionColor(item.ConnectionStatus)">
+                                    @ConnectionText(item.ConnectionStatus)
+                                </td>
+
+                                <td>
+                                    @DateText(item.LastSeenAt)
+                                </td>
+
+                                <td>
+
+                                    <a asp-action="Index"
+                                       asp-route-controllerId="@item.DeviceId"
+                                       class="btn btn-sm btn-outline-primary">
+
+                                        Світильники (@item.LuminaireCount)
+
+                                    </a>
+
+                                </td>
+
+                            </tr>
+                        }
+
+                        @if (Model.Controllers.Count == 0)
+                        {
+                            <tr>
+                                <td colspan="6"
+                                    class="text-center text-muted py-4">
+
+                                    Контролерів не знайдено.
+
+                                </td>
+                            </tr>
+                        }
+
+                    </tbody>
+
+                </table>
+
+            </div>
+
+        </div>
+
+        <!-- Реєстр датчиків -->
+
+        <div class="card p-3 mb-4" id="sensors" data-panel>
+
+            <h4>
+                Датчики (@Model.Sensors.Count)
+            </h4>
+
+            <div class="row g-3 mb-3">
+
+                <div class="col-md-4">
+                    <div class="border rounded p-3">
+                        <small class="text-muted">
+                            Освітленість (LUX)
+                        </small>
+
+                        <h4 class="mb-0">
+                            @Model.Sensors.Count(s =>
+                                s.TypeCode == "LUX")
+                        </h4>
+                    </div>
+                </div>
+
+                <div class="col-md-4">
+                    <div class="border rounded p-3">
+                        <small class="text-muted">
+                            Рух (MOTION)
+                        </small>
+
+                        <h4 class="mb-0">
+                            @Model.Sensors.Count(s =>
+                                s.TypeCode == "MOTION")
+                        </h4>
+                    </div>
+                </div>
+
+                <div class="col-md-4">
+                    <div class="border rounded p-3">
+                        <small class="text-muted">
+                            Без прив'язки
+                        </small>
+
+                        <h4 class="mb-0">
+                            @Model.Sensors.Count(s =>
+                                !s.LuminaireId.HasValue)
+                        </h4>
+                    </div>
+                </div>
+
+            </div>
+
+            <div class="table-responsive">
+
+                <table class="table table-striped
+                    table-hover align-middle">
+
+                    <thead>
+                        <tr>
+                            <th>Датчик</th>
+                            <th>Тип</th>
+                            <th>Світильник</th>
+                            <th>Діапазон</th>
+                            <th>Останнє вимірювання</th>
+                            <th>Час (Київ)</th>
+                            <th>Якість при обробці</th>
+                        </tr>
+                    </thead>
+
+                    <tbody>
+
+                        @foreach (var sensor in Model.Sensors)
+                        {
+                            <tr>
+
+                                <td>
+                                    <a asp-action="Devices"
+                                       asp-route-sensorId="@sensor.DeviceId"
+                                       asp-fragment="sensors"
+                                       class="text-decoration-none">
+
+                                        <strong>@sensor.DeviceCode</strong>
+                                        <div>@sensor.Name</div>
+
+                                    </a>
+
+                                    <div class="mt-2">
+
+                                        <a asp-controller="SensorAssignments"
+                                           asp-action="Edit"
+                                           asp-route-id="@sensor.DeviceId"
+                                           class="btn btn-sm btn-outline-secondary">
+
+                                            Прив'язки та історія
+
+                                        </a>
+
+                                    </div>
+
+                                    @if (User.IsInRole("Administrator"))
+                                    {
+                                        <div class="mt-2">
+
+                                            <a asp-controller="EquipmentAdmin"
+                                               asp-action="Edit"
+                                               asp-route-id="@sensor.DeviceId"
+                                               class="btn btn-sm btn-outline-primary">
+
+                                                Редагувати
+
+                                            </a>
+
+                                        </div>
+                                    }
+
+                                    <small class="@(sensor.IsActive == true
+                                           ? "text-success"
+                                           : "text-secondary")">
+
+                                        @ActiveText(sensor.IsActive)
+
+                                    </small>
+                                </td>
+
+                                <td>
+                                    @sensor.TypeName
+
+                                    <div class="small text-muted">
+                                        @sensor.TypeCode
+                                    </div>
+                                </td>
+
+                                <td>
+
+                                    @if (sensor.LuminaireId.HasValue)
+                                    {
+                                        <a asp-action="Details"
+                                           asp-route-id="@sensor.LuminaireId"
+                                           class="fw-bold text-decoration-none">
+
+                                            @sensor.LuminaireCode
+
+                                        </a>
+                                    }
+                                    else
+                                    {
+                                        <span class="text-muted">
+                                            Не прив'язано
+                                        </span>
+                                    }
+
+                                </td>
+
+                                <td>
+                                    @sensor.MinValue.ToString("0.##")
+                                    –
+                                    @sensor.MaxValue.ToString("0.##")
+                                    @sensor.Unit
+                                </td>
+
+                                <td>
+                                    @MeasurementText(sensor)
+                                </td>
+
+                                <td>
+                                    @DateText(
+                                        sensor.LastMeasurement?.MeasuredAt)
+                                </td>
+
+                                <td class="@(sensor.LastMeasurement?.QualityStatus
+                                    == "Valid"
+                                    ? "text-success"
+                                    : sensor.LastMeasurement == null
+                                        ? "text-secondary"
+                                        : "text-warning")">
+
+                                    @QualityText(
+                                        sensor.LastMeasurement?.QualityStatus)
+
+                                </td>
+
+                            </tr>
+                        }
+
+                        @if (Model.Sensors.Count == 0)
+                        {
+                            <tr>
+                                <td colspan="7"
+                                    class="text-center text-muted py-4">
+
+                                    Датчиків не знайдено.
+
+                                </td>
+                            </tr>
+                        }
+
+                    </tbody>
+
+                </table>
+
+            </div>
+
+        </div>
+    }
+
+    <a asp-action="Index"
+       class="btn btn-outline-secondary">
+
+        До реєстру світильників
+
+    </a>
+
+</div>

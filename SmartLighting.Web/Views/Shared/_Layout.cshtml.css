@@ -1,0 +1,6 @@
+﻿header .navbar-brand { display:flex; align-items:center; gap:.55rem; font-size:1.35rem; font-weight:700; color:white; }
+.test-db { background:#243e5b; color:#ffda68; font-weight:700; padding:.38rem .8rem; border-radius:8px; font-size:.85rem; white-space:nowrap; }
+.profile { text-align:left; color:white; display:flex; align-items:center; gap:.7rem; max-width:20rem; }
+.profile small { display:block; color:#bcd0e6; white-space:normal; }
+.profile strong { display:block; white-space:normal; overflow-wrap:anywhere; }
+footer { margin-top:auto; padding:1rem 0; color:#516985; font-size:.9rem; }

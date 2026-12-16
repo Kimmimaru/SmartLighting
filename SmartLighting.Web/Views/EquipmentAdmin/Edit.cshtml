@@ -1,0 +1,419 @@
+﻿@model DeviceFormViewModel
+
+@{
+    var isNew = Model.Id == 0;
+
+    var editConflict = ViewData["EditConflict"] is true;
+
+    var typeName = Model.DeviceType switch
+    {
+        1 => "контролера",
+        2 => "світильника",
+        3 => "датчика",
+        _ => "пристрою"
+    };
+
+    ViewData["Title"] = isNew
+        ? $"Реєстрація {typeName}"
+        : $"Редагування {typeName}";
+}
+
+<div class="container py-4">
+
+    <div class="d-flex flex-wrap gap-2 mb-3">
+
+        @if (Model.DeviceType == 2)
+        {
+            <a asp-controller="Equipment"
+               asp-action="Index"
+               class="btn btn-outline-secondary">
+
+                &larr; До реєстру світильників
+
+            </a>
+
+            @if (!isNew)
+            {
+                <a asp-controller="Equipment"
+                   asp-action="Details"
+                   asp-route-id="@Model.Id"
+                   class="btn btn-outline-primary">
+
+                    Картка світильника
+
+                </a>
+            }
+        }
+        else
+        {
+            <a asp-controller="Equipment"
+               asp-action="Devices"
+               class="btn btn-outline-secondary">
+
+                &larr; До контролерів та датчиків
+
+            </a>
+
+            @if (!isNew && Model.DeviceType == 1)
+            {
+                <a asp-controller="Equipment"
+                   asp-action="Devices"
+                   asp-route-controllerId="@Model.Id"
+                   asp-fragment="controllers"
+                   class="btn btn-outline-primary">
+
+                    Переглянути контролер
+
+                </a>
+            }
+
+            @if (!isNew && Model.DeviceType == 3)
+            {
+                <a asp-controller="Equipment"
+                   asp-action="Devices"
+                   asp-route-sensorId="@Model.Id"
+                   asp-fragment="sensors"
+                   class="btn btn-outline-primary">
+
+                    Переглянути датчик
+
+                </a>
+            }
+        }
+
+    </div>
+
+    <h1>@ViewData["Title"]</h1>
+
+    @if (!isNew)
+    {
+        <p class="text-muted">
+            ID: @Model.Id — @Model.DeviceCode
+        </p>
+    }
+
+    
+
+    
+    @if (editConflict)
+    {
+        <div class="alert alert-warning">
+
+            <strong>Дані пристрою змінилися.</strong>
+
+            Збереження заблоковано до оновлення форми.
+
+            <a asp-action="Edit"
+               asp-route-id="@Model.Id"
+               class="alert-link" data-conflict="Інший користувач змінив інформацію про цей пристрій після того, як ви відкрили форму редагування. Ваші зміни не збережено, щоб уникнути перезапису актуальних даних. Оновіть дані пристрою перед продовженням редагування.">
+
+                Оновити дані
+
+            </a>
+
+        </div>
+
+        }
+
+
+    <form data-passport asp-action="Edit" method="post">
+
+        <input asp-for="Id" type="hidden" />
+        <input asp-for="DeviceType" type="hidden" />
+        <input asp-for="Stamp" type="hidden" />
+
+        <div asp-validation-summary="All"
+             class="text-danger mb-3">
+        </div>
+        @if (!isNew)
+        {
+            @await Html.PartialAsync("_Activity", (Model.DeviceType == 1 ? "Controller" : Model.DeviceType == 2 ? "Luminaire" : "Sensor",Model.Id,Model.IsActive))
+        }
+
+        <!-- Загальні характеристики -->
+
+        <div class="card p-4 mb-3">
+
+            <h4>Паспорт обладнання</h4>
+
+            <div class="row g-3">
+
+                <div class="col-md-5">
+
+                    <label asp-for="DeviceCode"
+                           class="form-label">
+                        Унікальний код
+                    </label>
+
+                    <input asp-for="DeviceCode"
+                           class="form-control"
+                           maxlength="50"
+                           readonly="@(!isNew)"
+                           placeholder="Наприклад, LAMP-TEST-001" />
+
+                    <span asp-validation-for="DeviceCode"
+                          class="text-danger">
+                    </span>
+
+                </div>
+
+                <div class="col-md-7">
+
+                    <label asp-for="Name"
+                           class="form-label">
+                        Назва пристрою
+                    </label>
+
+                    <input asp-for="Name"
+                           class="form-control"
+                           maxlength="150" />
+
+                    <span asp-validation-for="Name"
+                          class="text-danger">
+                    </span>
+
+                </div>
+
+                <div class="col-md-6">
+
+                    <label asp-for="Model"
+                           class="form-label">
+                        Модель
+                    </label>
+
+                    <input asp-for="Model"
+                           class="form-control"
+                           maxlength="150" />
+
+                </div>
+
+                <div class="col-md-6">
+
+                    <label asp-for="SerialNumber"
+                           class="form-label">
+                        Серійний номер
+                    </label>
+
+                    <input asp-for="SerialNumber"
+                           class="form-control"
+                           maxlength="100" />
+
+                </div>
+
+                <div class="col-12">
+
+                    <div class="form-check form-switch">
+
+                        <input asp-for="IsSimulated"
+                               class="form-check-input"
+                               disabled="@(!isNew)"
+                               role="switch" />
+
+                        <label asp-for="IsSimulated"
+                               class="form-check-label">
+
+                            Віртуальне обладнання
+
+                        </label>
+
+                    </div>
+
+                </div>
+
+            </div>
+
+        </div>
+
+        <!-- Контролер -->
+        @if (Model.DeviceType == 1)
+        {
+            <div class="card p-4 mb-3">
+
+                <h4>Характеристики контролера</h4>
+
+                <label asp-for="FirmwareVersion"
+                       class="form-label">
+                    Версія прошивки
+                </label>
+
+                <input asp-for="FirmwareVersion"
+                       class="form-control"
+                       maxlength="50"
+                       placeholder="SIM-1.0" />
+
+                <div class="alert alert-secondary mt-3 mb-0">
+                    Реєстрація контролера не означає,
+                    що він уже підключений до сервера.
+                    Облікові дані контролера налаштовуються
+                    окремо.
+                </div>
+
+            </div>
+        }
+
+        <!-- Світильник -->
+        @if (Model.DeviceType == 2)
+        {
+            <div class="card p-4 mb-3">
+
+                <h4>Характеристики світильника</h4>
+
+                <div class="row g-3">
+
+                    <div class="col-md-6">
+
+                        <label asp-for="RatedPowerW"
+                               class="form-label">
+                            Номінальна потужність, Вт
+                        </label>
+
+                        <input asp-for="RatedPowerW"
+                               class="form-control"
+                               inputmode="decimal" />
+
+                        <span asp-validation-for="RatedPowerW"
+                              class="text-danger">
+                        </span>
+
+                    </div>
+
+                    <div class="col-md-6">
+
+                        <label asp-for="InstallationDate"
+                               class="form-label">
+                            Дата встановлення
+                        </label>
+
+                        <input asp-for="InstallationDate"
+                               type="date"
+                               class="form-control" />
+
+                        <span asp-validation-for="InstallationDate"
+                              class="text-danger">
+                        </span>
+
+                    </div>
+
+                </div>
+
+                <div class="alert alert-secondary mt-3 mb-0">
+                    Територія, координати, контролер та профіль
+                    освітлення призначаються окремо.
+                </div>
+
+            </div>
+        }
+
+        <!-- Датчик -->
+        @if (Model.DeviceType == 3)
+        {
+            <div class="card p-4 mb-3">
+
+                <h4>Характеристики датчика</h4>
+
+                <div class="row g-3">
+
+                    <div class="col-12">
+
+                        <label asp-for="SensorTypeId"
+                               class="form-label">
+                            Тип датчика
+                        </label>
+
+                        <select asp-for="SensorTypeId"
+                                asp-items="Model.SensorTypes"
+                                class="form-select"
+                                disabled="@(!isNew)">
+
+                            <option value="">
+                                Оберіть тип
+                            </option>
+
+                        </select>
+
+                        <span asp-validation-for="SensorTypeId"
+                              class="text-danger">
+                        </span>
+
+                    </div>
+
+                    <div class="col-md-6">
+
+                        <label asp-for="MinValue"
+                               class="form-label">
+                            Мінімальне значення
+                        </label>
+
+                        <input asp-for="MinValue"
+                               class="form-control"
+                               inputmode="decimal" />
+
+                        <span asp-validation-for="MinValue"
+                              class="text-danger">
+                        </span>
+
+                    </div>
+
+                    <div class="col-md-6">
+
+                        <label asp-for="MaxValue"
+                               class="form-label">
+                            Максимальне значення
+                        </label>
+
+                        <input asp-for="MaxValue"
+                               class="form-control"
+                               inputmode="decimal" />
+
+                        <span asp-validation-for="MaxValue"
+                              class="text-danger">
+                        </span>
+
+                    </div>
+
+                </div>
+
+                <div class="alert alert-secondary mt-3 mb-0">
+
+                    Для датчика руху використовуйте діапазон 0–1.
+                    Прив'язування датчика до світильника
+                    виконується окремо.
+
+                </div>
+
+            </div>
+        }
+
+        <div class="d-flex flex-wrap gap-2">
+
+            <button type="submit"
+                    class="btn btn-primary"
+                    disabled="@editConflict">
+
+                @(isNew
+                    ? "Зареєструвати пристрій"
+                    : "Зберегти зміни")
+
+            </button>
+
+            <a asp-controller="Equipment"
+               asp-action="@(Model.DeviceType == 2
+                   ? "Index"
+                   : "Devices")"
+               class="btn btn-outline-secondary">
+
+                Скасувати
+
+            </a>
+
+        </div>
+
+    </form>
+
+</div>
+
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}
+

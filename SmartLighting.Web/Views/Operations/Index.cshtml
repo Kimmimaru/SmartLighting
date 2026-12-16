@@ -1,0 +1,59 @@
+@{
+    ViewData["Title"]="Карта і події";
+    bool test = ViewData["Test"] is true;
+    bool dispatch = User.IsInRole("Dispatcher");
+    bool tech = User.IsInRole("Technician");
+}
+<link rel="stylesheet" href="~/lib/leaflet/leaflet.css"/>
+<link rel="stylesheet" href="~/css/desk.css" asp-append-version="true"/>
+<div id="desk" data-admin="@(User.IsInRole("Administrator")?"1":"0")" data-tech="@(tech && test ? "1":"0")" data-dispatch="@(dispatch && test ? "1":"0")">
+@Html.AntiForgeryToken()
+<div class="deskhead"><div><small>КИЇВ</small><h1>Карта освітлення</h1></div>
+<div><span id="updated" role="status">Завантажуємо дані…</span> · <a href="#issues" id="badge">Події</a></div></div>
+@if (!test) { <p class="alert alert-warning">Режим перегляду. Керування освітленням і запис робіт вимкнено.</p> }
+<div id="serverWarning" class="alert alert-danger" role="alert" hidden><span></span> <button class="btn btn-outline-secondary btn-sm" id="retry">Повторити</button> <a id="loginAgain" asp-controller="Account" asp-action="Login" hidden>Увійти повторно</a></div>
+<div class="filters">
+<input class="form-control" type="search" id="search" placeholder="Код, вулиця, орієнтир" aria-label="Пошук"/>
+<select class="form-select" id="zone" aria-label="Ділянка"><option value="">Усі ділянки</option></select>
+<select class="form-select" id="group" aria-label="Група"><option value="">Усі групи</option></select>
+<select class="form-select" id="status" aria-label="Стан"><option value="">Усі стани</option>
+<option value="Online">На зв’язку</option><option value="Offline">Без зв’язку</option><option value="on">Світить</option><option value="off">Вимкнено</option><option value="fault">Несправність</option>
+<option value="unknown">Немає даних</option><option value="Manual">Ручний режим</option></select>
+</div>
+<div class="deskgrid">
+<section class="paper">
+<div class="mapbar"><b id="found"></b><div class="btn-group" aria-label="Підкладка">
+    <button class="btn btn-sm btn-outline-secondary" id="showMap" aria-pressed="true">Карта</button>
+    <button class="btn btn-sm btn-outline-secondary" id="scheme" aria-pressed="false">Схема</button></div></div>
+<div id="tileWarning" class="alert alert-warning mx-3" role="status" hidden>Вулиці не завантажилися. Доступна схема за координатами реєстру. <button class="btn btn-outline-secondary btn-sm">Повторити</button></div>
+<div id="map" aria-label="Мінікарта розміщення обладнання"></div>
+<div class="legend"><span>🟡 Світить</span><span>🔵 Вимкнено</span><span>🔴 Несправність</span><span>⚪ Немає даних</span></div>
+<p id="mapmsg"></p><div id="lamps" class="lamps"></div>
+</section>
+<aside class="paper side">
+<h2 id="code">Виберіть світильник</h2><div id="info"></div>
+@if (dispatch && test)
+{
+<form id="manual" data-async hidden>
+<h3>Ручне керування</h3>
+<label>Об’єкт<select class="form-select" name="scope" id="scope"><option value="lamp">Цей світильник</option><option value="group">Група</option></select></label>
+<div class="pair"><label>Яскравість, %<input name="level" type="number" min="0" max="100" required value="70" class="form-control"/></label>
+<label>Час, хв<input name="minutes" type="number" min="1" max="1440" required value="5" class="form-control"/></label></div>
+<label>Причина<input class="form-control" name="reason" maxlength="200" required placeholder="Наприклад, роботи на дорозі"/></label>
+<div class="d-flex gap-2 flex-wrap"><button class="btn btn-warning" type="submit" value="set">Застосувати</button>
+<button class="btn btn-outline-secondary" type="submit" value="cancel" formnovalidate>Скасувати режим</button></div>
+</form>
+<p id="note" class="alert alert-danger mt-2" role="alert" hidden></p>
+<div id="result" role="status"></div>
+}
+</aside></div>
+<section class="paper mt-3 p-3" id="issues"><div class="mapbar"><h2>Активні несправності</h2>
+<label><input type="checkbox" id="newOnly"/> Лише непідтверджені</label></div>
+<div id="notices"></div></section>
+
+</div>
+@section Scripts {
+<script src="~/lib/leaflet/leaflet.js"></script>
+<script src="~/js/streets.js" asp-append-version="true"></script>
+<script src="~/js/desk.js" asp-append-version="true"></script>
+}

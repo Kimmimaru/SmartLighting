@@ -1,0 +1,753 @@
+﻿@model LuminaireDetailsViewModel
+
+@{
+    ViewData["Title"] = Model.State.DeviceCode;
+
+    var state = Model.State;
+    var lamp = Model.Luminaire;
+    var device = lamp.Device;
+    var config = Model.Configuration;
+}
+
+@functions {
+    private static string Brightness(decimal? value)
+    {
+        return value.HasValue
+            ? $"{value.Value:0.##} %"
+            : "Невідомо";
+    }
+
+    private static string DateText(DateTime? value)
+    {
+        return KyivTime.Local(value)?.ToString("dd.MM.yyyy HH:mm:ss")
+            ?? "Невідомо";
+    }
+
+    private static string StatusText(string? value)
+    {
+        return value switch
+        {
+            "Online" => "На зв'язку",
+            "Offline" => "Немає зв'язку",
+            "Inactive" => "Неактивний",
+            "Unassigned" => "Не прив'язано",
+
+            "Valid" => "Актуальні / валідні",
+            "Stale" => "Застарілі",
+            "Invalid" => "Некоректні",
+            "Unknown" => "Невідомо",
+
+            "Automatic" => "Автоматичний",
+            "Manual" => "Ручний",
+            "Fallback" => "Резервний",
+
+            "Healthy" => "Справний",
+            "Fault" => "Несправність",
+
+            "Pending" => "Очікування",
+            "Confirmed" => "Підтверджено",
+            "Rejected" => "Відхилено",
+            "Timeout" => "Тайм-аут",
+            "Cancelled" => "Скасовано",
+            "Superseded" => "Замінено",
+
+            "Active" => "Активний",
+            "Ended" => "Завершено",
+
+            "Simulated" => "Змодельовані координати",
+            "OpenData" => "Відкриті географічні дані",
+
+            null => "Невідомо",
+            _ => AuditText.Title(value)
+        };
+    }
+
+    private static string StatusColor(string? value)
+    {
+        return value switch
+        {
+            "Online" or "Healthy" or "Valid" or "Confirmed"
+                => "text-success",
+
+            "Offline" or "Fault" or "Invalid"
+                or "Rejected" or "Timeout"
+                => "text-danger",
+
+            "Stale" or "Pending" or "Fallback"
+                => "text-warning",
+
+            _ => "text-secondary"
+        };
+    }
+}
+
+@{
+    var requestedBack = Context.Request.Query["back"].ToString();
+    var returnUrl = Url.IsLocalUrl(requestedBack) ? requestedBack : null;
+}
+<div class="container-fluid py-4">
+    <a class="back" href="@(returnUrl ?? Url.Action("Index"))">‹ @(returnUrl != null ? "Повернутися" : "До реєстру")</a>
+    <div class="page-head">
+        <div>
+            <h1>@state.DeviceCode</h1>
+            <span class="text-muted">@state.Name · @state.ZoneName · @state.AddressHint</span>
+        </div>
+        <div class="actions">
+            <span class="status @(state.ControllerConnectionStatus=="Online"?"good":"neutral")">@StatusText(state.ControllerConnectionStatus)</span>
+            @if (state.IsSimulated) { <span class="status neutral">Віртуальний</span> }
+            @if (state.IsActive==false) { <span class="status bad">Деактивовано</span> }
+            <a class="btn btn-outline-primary" asp-controller="Operations" asp-action="Index" asp-route-lamp="@state.LuminaireId">На карту</a>
+            @if (User.IsInRole("Administrator"))
+            { <a class="btn btn-primary" asp-controller="EquipmentAdmin" asp-action="Edit" asp-route-id="@state.LuminaireId">Редагувати світильник</a> }
+        </div>
+    </div>
+    <nav class="tabs" aria-label="Картка світильника">
+        <a href="#overview">Огляд</a><a href="#configuration">Конфігурація</a><a href="#sensors">Датчики</a>
+        <a asp-action="History" asp-route-id="@state.LuminaireId">Історія</a>
+    </nav>
+    @if (TempData["AssignmentError"] is string error)
+    {
+        <div class="alert alert-warning">
+            @error
+        </div>
+    }
+
+    <section id="overview" data-panel>
+    @if (state.ControllerConnectionStatus != "Online" ||
+         state.StateFreshness != "Valid")
+    {
+        <div class="alert alert-warning">
+            Актуальний стан обладнання не підтверджений.
+            Останні відомі показники мають довідковий характер.
+        </div>
+    }
+
+    <!-- Основні показники -->
+
+    <div class="row g-3 mb-4">
+
+        <div class="col-md-6 col-xl-3">
+            <div class="card p-3 h-100">
+                <small class="text-muted">
+                    Фактична яскравість
+                </small>
+                <h3>@Brightness(state.ActualBrightness)</h3>
+            </div>
+        </div>
+
+        <div class="col-md-6 col-xl-3">
+            <div class="card p-3 h-100">
+                <small class="text-muted">
+                    Остання відома яскравість
+                </small>
+                <h3>@Brightness(state.LastKnownBrightness)</h3>
+            </div>
+        </div>
+
+        <div class="col-md-6 col-xl-3">
+            <div class="card p-3 h-100">
+                <small class="text-muted">
+                    Остання задана яскравість
+                </small>
+                <h3>@Brightness(state.LastRequestedBrightness)</h3>
+            </div>
+        </div>
+
+        <div class="col-md-6 col-xl-3">
+            <div class="card p-3 h-100">
+                <small class="text-muted">
+                    Актуальність даних стану
+                </small>
+
+                <h5 class="@StatusColor(state.StateFreshness)">
+                    @StatusText(state.StateFreshness)
+                </h5>
+            </div>
+        </div>
+
+    </div>
+
+    <div class="row g-3 mb-4">
+
+        <!-- Паспорт світильника -->
+
+        <div class="col-lg-6">
+
+            <div class="card p-3 h-100">
+
+                <h4>Паспорт обладнання</h4>
+
+                <dl class="row mb-0">
+
+                    <dt class="col-sm-5">Ідентифікатор</dt>
+                    <dd class="col-sm-7">@state.LuminaireId</dd>
+
+                    <dt class="col-sm-5">Код</dt>
+                    <dd class="col-sm-7">@device.DeviceCode</dd>
+
+                    <dt class="col-sm-5">Назва</dt>
+                    <dd class="col-sm-7">@device.Name</dd>
+
+                    <dt class="col-sm-5">Модель</dt>
+                    <dd class="col-sm-7">
+                        @(device.Model ?? "Не зазначено")
+                    </dd>
+
+                    <dt class="col-sm-5">Серійний номер</dt>
+                    <dd class="col-sm-7">
+                        @(device.SerialNumber ?? "Не зазначено")
+                    </dd>
+
+                    <dt class="col-sm-5">Номінальна потужність</dt>
+                    <dd class="col-sm-7">
+                        @lamp.RatedPowerW.ToString("0.##") Вт
+                    </dd>
+
+                    <dt class="col-sm-5">Дата встановлення</dt>
+                    <dd class="col-sm-7">
+                        @(lamp.InstallationDate?.ToString("dd.MM.yyyy")
+                            ?? "Не зазначено")
+                    </dd>
+
+                    <dt class="col-sm-5">Дата реєстрації</dt>
+                    <dd class="col-sm-7">
+                        @DateText(device.RegisteredAt)
+                    </dd>
+
+                    <dt class="col-sm-5">Активність</dt>
+                    <dd class="col-sm-7">
+                        @(device.IsActive == true ? "Активний" :
+                          device.IsActive == false ? "Неактивний" :
+                          "Невідомо")
+                    </dd>
+
+                    @if (device.DeactivatedAt.HasValue)
+                    {
+                        <dt class="col-sm-5">Дата деактивації</dt>
+                        <dd class="col-sm-7">
+                            @DateText(device.DeactivatedAt)
+                        </dd>
+                    }
+
+                </dl>
+
+            </div>
+
+        </div>
+
+        <!-- Географічна інформація -->
+
+        <div class="col-lg-6">
+
+            <div class="card p-3 h-100">
+
+                <h4>Розташування</h4>
+
+                @if (!state.AssignmentId.HasValue)
+                {
+                    <div class="alert alert-secondary">
+                        Світильник ще не має поточної прив'язки.
+                    </div>
+                }
+                else
+                {
+                    <dl class="row mb-0">
+
+                        <dt class="col-sm-5">Місто</dt>
+                        <dd class="col-sm-7">
+
+                            <a asp-action="Index"
+                               asp-route-cityId="@state.CityId"
+                               class="text-decoration-none">
+
+                                @state.CityName
+
+                            </a>
+
+                        </dd>
+
+                        <dt class="col-sm-5">Вулиця</dt>
+                        <dd class="col-sm-7">
+
+                            <a asp-action="Index"
+                               asp-route-cityId="@state.CityId"
+                               asp-route-streetId="@(state.StreetId ?? 0)"
+                               class="text-decoration-none">
+
+                                @(state.StreetName ?? "Без вулиці")
+
+                            </a>
+
+                        </dd>
+
+                        <dt class="col-sm-5">Ділянка</dt>
+                        <dd class="col-sm-7">
+
+                            <a asp-action="Index"
+                               asp-route-zoneId="@state.ZoneId"
+                               class="text-decoration-none">
+
+                                @state.ZoneName
+
+                            </a>
+
+                        </dd>
+
+                        <dt class="col-sm-5">Група</dt>
+                        <dd class="col-sm-7">
+
+                            <a asp-action="Index"
+                               asp-route-zoneId="@state.ZoneId"
+                               asp-route-groupId="@(state.GroupId ?? 0)"
+                               class="text-decoration-none">
+
+                                @(state.GroupName ?? "Без групи")
+
+                            </a>
+
+                        </dd>
+
+                        <dt class="col-sm-5">Адресний орієнтир</dt>
+                        <dd class="col-sm-7">
+                            @(state.AddressHint ?? "Не зазначено")
+                        </dd>
+
+                        <dt class="col-sm-5">Широта</dt>
+                        <dd class="col-sm-7">
+                            @(state.Latitude?.ToString("0.000000")
+                                ?? "Невідомо")
+                        </dd>
+
+                        <dt class="col-sm-5">Довгота</dt>
+                        <dd class="col-sm-7">
+                            @(state.Longitude?.ToString("0.000000")
+                                ?? "Невідомо")
+                        </dd>
+
+                        <dt class="col-sm-5">Джерело координат</dt>
+                        <dd class="col-sm-7">
+                            @(config?.LocationSource switch
+                            {
+                                "Simulated" => "Змодельовані координати",
+                                "Manual" => "Введено вручну",
+                                "OpenData" => "Відкриті географічні дані",
+                                _ => "Невідомо"
+                            })
+                        </dd>
+
+                    </dl>
+                }
+
+            </div>
+
+        </div>
+
+        <!-- Стан і керування -->
+
+        <div class="col-lg-6">
+
+            <div class="card p-3 h-100">
+
+                <h4>Стан та керування</h4>
+
+                <dl class="row mb-0">
+
+                    <dt class="col-sm-5">Останній відомий стан</dt>
+                    <dd class="col-sm-7
+                        @StatusColor(state.LastKnownHealthStatus)">
+                        @StatusText(state.LastKnownHealthStatus)
+                    </dd>
+
+                    <dt class="col-sm-5">Останній відомий режим</dt>
+                    <dd class="col-sm-7">
+                        @StatusText(state.LastKnownMode)
+                    </dd>
+
+                    <dt class="col-sm-5">Час стану</dt>
+                    <dd class="col-sm-7">
+                        @DateText(state.LastStateAt)
+                    </dd>
+
+                    <dt class="col-sm-5">Час отримання стану</dt>
+                    <dd class="col-sm-7">
+                        @DateText(state.LastStateReceivedAt)
+                    </dd>
+
+                    <dt class="col-sm-5">ID останньої команди</dt>
+                    <dd class="col-sm-7">
+                        @(state.LastCommandId?.ToString() ?? "Немає")
+                    </dd>
+
+                    <dt class="col-sm-5">Версія команди</dt>
+                    <dd class="col-sm-7">
+                        @(state.LastIssuedVersion?.ToString() ?? "Немає")
+                    </dd>
+
+                    <dt class="col-sm-5">Останній заданий режим</dt>
+                    <dd class="col-sm-7">
+                        @StatusText(state.LastRequestedMode)
+                    </dd>
+
+                    <dt class="col-sm-5">Результат команди</dt>
+                    <dd class="col-sm-7
+                        @StatusColor(state.LastCommandStatus)">
+                        @StatusText(state.LastCommandStatus)
+                    </dd>
+
+                    <dt class="col-sm-5">Статус ручного режиму</dt>
+                    <dd class="col-sm-7">
+                        @(state.ManualModeStatus == null
+                            ? "Не застосовується"
+                            : StatusText(state.ManualModeStatus))
+                    </dd>
+
+                    <dt class="col-sm-5">Строк приймання команди</dt>
+                    <dd class="col-sm-7">
+                        @DateText(state.LastCommandValidUntil)
+                    </dd>
+
+                </dl>
+
+            </div>
+
+        </div>
+
+    </div>
+    </section>
+    <section class="row g-3 mb-4" id="configuration" data-panel>
+        <!-- Конфігурація -->
+
+        <div class="col-lg-6">
+
+            <div class="card p-3 h-100">
+
+                <h4>Поточна конфігурація</h4>
+
+                @if (config == null)
+                {
+                    <p class="text-muted">
+                        Поточна конфігурація відсутня.
+                    </p>
+                }
+                else
+                {
+                    <dl class="row mb-0">
+
+                        <dt class="col-sm-5">ID прив'язки</dt>
+                        <dd class="col-sm-7">@config.AssignmentId</dd>
+
+                        <dt class="col-sm-5">Контролер</dt>
+                        <dd class="col-sm-7">
+                            <a asp-action="Devices"
+                               asp-route-controllerId="@state.ControllerId"
+                               asp-fragment="controllers"
+                               class="text-decoration-none">
+
+                                <strong>@config.ControllerCode</strong>
+                                <div>@config.ControllerName</div>
+
+                            </a>
+                        </dd>
+
+                        <dt class="col-sm-5">Версія прошивки</dt>
+                        <dd class="col-sm-7">
+                            @(config.FirmwareVersion ?? "Невідомо")
+                        </dd>
+
+                        <dt class="col-sm-5">Останній зв'язок</dt>
+                        <dd class="col-sm-7">
+                            @DateText(state.ControllerLastSeenAt)
+                        </dd>
+
+                        <dt class="col-sm-5">Потужність у конфігурації</dt>
+                        <dd class="col-sm-7">
+                            @config.RatedPowerAtAssignmentW.ToString("0.##") Вт
+                        </dd>
+
+                        <dt class="col-sm-5">Призначений профіль</dt>
+                        <dd class="col-sm-7">
+                            @(Model.AssignedProfile ?? "Невідомо")
+                        </dd>
+
+                        <dt class="col-sm-5">Останній застосований профіль</dt>
+                        <dd class="col-sm-7">
+                            @(Model.AppliedProfile ?? "Невідомо")
+                        </dd>
+
+                        <dt class="col-sm-5">Початок дії конфігурації</dt>
+                        <dd class="col-sm-7">
+                            @DateText(config.ValidFrom)
+                        </dd>
+
+                        <dt class="col-sm-5">Закінчення дії</dt>
+                        <dd class="col-sm-7">
+                            @(config.ValidTo.HasValue
+                                ? DateText(config.ValidTo)
+                                : "Відкритий період")
+                        </dd>
+
+                    </dl>
+                }
+
+            </div>
+
+        </div>
+        @if (User.IsInRole("Administrator"))
+        {
+            <div class="col-lg-6">
+                <div class="surface">
+                    <h2>Інші дії</h2>
+        @if (state.IsActive == true)
+        {
+            @if (!state.AssignmentId.HasValue)
+            {
+                <a asp-controller="Assignments"
+                   asp-action="Create"
+                   asp-route-id="@state.LuminaireId"
+                   class="btn btn-success mb-3">
+
+                    Налаштувати конфігурацію
+
+                </a>
+            }
+            else
+            {
+                <a asp-controller="Assignments"
+                   asp-action="Edit"
+                   asp-route-id="@state.LuminaireId"
+                   class="btn btn-outline-primary mb-3">
+
+                    Редагувати конфігурацію
+
+                </a>
+
+                <a asp-controller="Assignments"
+                   asp-action="Close"
+                   asp-route-id="@state.LuminaireId"
+                   class="btn btn-outline-danger mb-3">
+
+                    Завершити конфігурацію
+
+                </a>
+
+                <a asp-controller="Replacements"
+                   asp-action="Luminaire"
+                   asp-route-id="@state.LuminaireId"
+                   class="btn btn-outline-warning mb-3">
+
+                    Замінити світильник
+
+                </a>
+
+
+            }
+        }
+        @await Html.PartialAsync("_Activity", ("Luminaire",state.LuminaireId,state.IsActive == true))
+                    <p class="alert alert-warning mb-0">Перед підтвердженням перевірте залежності. Деактивація в реєстрі не вимикає світильник фізично.</p>
+                </div>
+            </div>
+        }
+    </section>
+    <section id="sensors" data-panel>
+    <!-- Підключені датчики -->
+
+    <div class="card p-3 mb-4">
+
+        <div class="d-flex justify-content-between
+            align-items-center flex-wrap gap-2 mb-3">
+
+            <h4 class="mb-0">
+                Підключені датчики (@Model.Sensors.Count)
+            </h4>
+
+            <a asp-action="Devices"
+               asp-route-luminaireId="@state.LuminaireId"
+               asp-fragment="sensors"
+               class="btn btn-sm btn-outline-primary">
+
+                Переглянути в реєстрі
+
+            </a>
+
+            @if (User.IsInRole("Administrator") &&
+                state.IsActive == true &&
+                state.AssignmentId.HasValue)
+            {
+                <a asp-controller="SensorAssignments"
+                   asp-action="Edit"
+                   asp-route-id="0"
+                   asp-route-luminaireId="@state.LuminaireId"
+                   class="btn btn-sm btn-success">
+
+                    + Підключити датчик
+
+                </a>
+            }
+
+        </div>
+
+        <p class="text-muted">
+            Відображаються чинні прив'язки та останні
+            зареєстровані вимірювання. Історичний показник
+            не є підтвердженням поточного значення.
+        </p>
+
+        @if (Model.Sensors.Count == 0)
+        {
+            <div class="alert alert-secondary mb-0">
+                До світильника не прив'язано жодного датчика.
+            </div>
+        }
+        else
+        {
+            <div class="table-responsive">
+
+                <table class="table table-striped
+                    table-hover align-middle">
+
+                    <thead>
+                        <tr>
+                            <th>Датчик</th>
+                            <th>Тип</th>
+                            <th>Діапазон</th>
+                            <th>Останнє вимірювання</th>
+                            <th>Час вимірювання (Київ)</th>
+                            <th>Якість при обробці</th>
+                        </tr>
+                    </thead>
+
+                    <tbody>
+
+                        @foreach (var sensor in Model.Sensors)
+                        {
+                            var measurement = sensor.LastMeasurement;
+
+                            <tr>
+
+                                <td>
+                                    <a asp-action="Devices"
+                                       asp-route-sensorId="@sensor.SensorId"
+                                       asp-fragment="sensors"
+                                       class="text-decoration-none">
+
+                                        <strong>@sensor.DeviceCode</strong>
+                                        <div>@sensor.Name</div>
+
+                                    </a>
+
+                                    <div class="mt-2">
+
+                                        <a asp-controller="SensorAssignments"
+                                           asp-action="Edit"
+                                           asp-route-id="@sensor.SensorId"
+                                           class="btn btn-sm btn-outline-secondary">
+
+                                            Прив'язки та історія
+
+                                        </a>
+
+                                    </div>
+
+                                    <small class="@(sensor.IsActive == true
+                                           ? "text-success"
+                                           : "text-secondary")">
+
+                                        @(sensor.IsActive == true
+                                            ? "Активний"
+                                            : sensor.IsActive == false
+                                                ? "Деактивований"
+                                                : "Невідомо")
+
+                                    </small>
+                                </td>
+
+                                <td>
+                                    @sensor.TypeName
+                                    <div class="small text-muted">
+                                        @sensor.TypeCode
+                                    </div>
+                                </td>
+
+                                <td>
+                                    @sensor.MinValue.ToString("0.##")
+                                    –
+                                    @sensor.MaxValue.ToString("0.##")
+                                    @sensor.Unit
+                                </td>
+
+                                <td>
+
+                                    @if (measurement?.Value == null)
+                                    {
+                                        <span class="text-muted">
+                                            Невідомо
+                                        </span>
+                                    }
+                                    else if (
+                                        sensor.TypeCode == "MOTION" &&
+                                        measurement.Value == 0)
+                                    {
+                                        <span>Рух не виявлено</span>
+                                    }
+                                    else if (
+                                        sensor.TypeCode == "MOTION" &&
+                                        measurement.Value == 1)
+                                    {
+                                        <span>Рух виявлено</span>
+                                    }
+                                    else
+                                    {
+                                        <strong>
+                                            @measurement.Value.Value.ToString("0.######")
+                                            @sensor.Unit
+                                        </strong>
+                                    }
+
+                                </td>
+
+                                <td>
+                                    @DateText(measurement?.MeasuredAt)
+                                </td>
+
+                                <td>
+
+                                    @if (measurement == null)
+                                    {
+                                        <span class="text-muted">
+                                            Немає вимірювань
+                                        </span>
+                                    }
+                                    else
+                                    {
+                                        <span class="@StatusColor(measurement.QualityStatus)">
+                                            @(measurement.QualityStatus == "Valid"
+                                                ? "Валідні на момент обробки"
+                                                : StatusText(measurement.QualityStatus))
+                                        </span>
+                                    }
+
+                                </td>
+
+                            </tr>
+                        }
+
+                    </tbody>
+
+                </table>
+
+            </div>
+        }
+
+    </div>
+
+    </section>
+
+    <div class="actions mt-3">
+        <a asp-action="Details" asp-route-id="@state.LuminaireId" asp-route-back="@returnUrl"
+           data-preserve-back class="btn btn-primary">Оновити дані</a>
+        <a class="back btn btn-outline-secondary mb-0" href="@(returnUrl ?? Url.Action("Index"))">
+            До реєстру обладнання
+        </a>
+    </div>
+
+</div>

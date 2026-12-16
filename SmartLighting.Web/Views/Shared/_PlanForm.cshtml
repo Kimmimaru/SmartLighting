@@ -1,0 +1,34 @@
+@model (string Kind,string Id,string Stamp,string Label,string? Mode,long? Source,bool Blocked)
+@{
+    var remove=Model.Mode==null;
+    var back=Model.Kind=="Employee"?Url.Action("Edit","Employees",new{id=Model.Id}):
+       Model.Kind is "Luminaire" or "Controller" or "Sensor"?Url.Action("Edit","EquipmentAdmin",new{id=Model.Id}):
+       Url.Action("Edit","Territories",new{kind=Model.Kind,id=Model.Id});
+}
+@if(Model.Blocked)
+{
+    <a href="@back" data-close-plan class="btn btn-outline-secondary">Закрити</a>
+}
+else
+{
+    <form asp-action="Confirm" method="post">
+        <input type="hidden" name="kind" value="@Model.Kind"/>
+        <input type="hidden" name="id" value="@Model.Id"/>
+        <input type="hidden" name="stamp" value="@Model.Stamp"/>
+        @if(!remove)
+        {
+            <input type="hidden" name="mode" value="@Model.Mode"/>
+            <input type="hidden" name="sourceId" value="@Model.Source"/>
+        }
+        <label class="w-100 my-2">Причина<textarea name="reason" maxlength="1000" required rows="2" class="form-control"></textarea></label>
+        @if(remove)
+        {
+            <label class="d-block mb-3"><input type="checkbox" name="confirmed" value="true" required autocomplete="off"/> Розумію, що видалення незворотне</label>
+        }
+        else {<input type="hidden" name="confirmed" value="true"/>}
+        <div class="d-flex gap-2 flex-wrap">
+            <a class="btn btn-outline-secondary" href="@back" data-close-plan autofocus>Скасувати</a>
+            <button type="submit" class="btn @(remove?"btn-danger":"btn-primary")">@Model.Label</button>
+        </div>
+    </form>
+}

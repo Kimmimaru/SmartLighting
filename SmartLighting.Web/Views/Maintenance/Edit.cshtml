@@ -1,0 +1,34 @@
+@model SmartLighting.Domain.Entities.MaintenanceRecord
+@using SmartLighting.Domain.Entities
+@{
+    var edit = Model.MaintenanceId > 0;
+    ViewData["Title"] = edit ? "Виправлення запису" : "Реєстрація роботи";
+}
+<div class="mx-auto py-3" style="max-width:760px">
+<h1 class="h3">@ViewData["Title"]</h1>
+<p>Запис зберігає результат обслуговування. Подія залишається відкритою до підтвердження відновлення.</p>
+@if (ViewData["Error"] is string error) { <div class="alert alert-warning">@error</div> }
+<form asp-action="Edit" method="post" class="surface d-grid gap-3">
+<input type="hidden" name="id" value="@Model.MaintenanceId" />
+@if (edit) { <input type="hidden" name="stamp" value="@Convert.ToBase64String(Model.RowVersion)" /> }
+@if (Model.IncidentId.HasValue)
+{
+    <input type="hidden" name="device" value="@Model.DeviceId" />
+    <input type="hidden" name="incident" value="@Model.IncidentId" />
+    <p>Подія №@Model.IncidentId · @(((List<Device>)ViewData["Devices"]!).FirstOrDefault(x => x.DeviceId==Model.DeviceId)?.DeviceCode)</p>
+}
+else
+{
+<label>Пристрій<select id="device" class="form-select" name="device" required>
+<option value="">Оберіть обладнання</option>
+@foreach (var d in (List<Device>)ViewData["Devices"]!)
+{ <option value="@d.DeviceId" selected="@(Model.DeviceId == d.DeviceId)">@d.DeviceCode · @d.Name</option> }
+</select></label>
+}
+<label>Час виконання (Київ)<input class="form-control" type="datetime-local" name="performed" required step="0.001" value="@KyivTime.Local(Model.PerformedAt).ToString("yyyy-MM-ddTHH:mm:ss.fff")"/></label>
+<label>Вид роботи<input class="form-control" name="workType" maxlength="100" value="@Model.WorkType" required placeholder="Наприклад, діагностика датчика"/></label>
+<label>Виконані дії<textarea class="form-control" name="description" required maxlength="2000" rows="3">@Model.Description</textarea></label>
+<label>Результат<textarea class="form-control" name="result" required maxlength="1000">@Model.Result</textarea></label>
+@if (edit) { <label>Причина виправлення<input class="form-control" name="reason" maxlength="500" required/></label> }
+<div class="mt-2"><button class="btn btn-primary">Зберегти</button> <a class="btn btn-outline-secondary" asp-action="Index">Скасувати</a></div>
+</form></div>

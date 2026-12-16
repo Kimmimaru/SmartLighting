@@ -1,0 +1,296 @@
+@model LuminaireHistoryViewModel
+
+@{
+    ViewData["Title"] = "Історія конфігурацій";
+
+    var now = DateTime.UtcNow;
+    var replacements = (Dictionary<int,string>)ViewData["Replacements"]!;
+}
+
+<div class="container-fluid py-4">
+
+    <a asp-action="Details"
+       asp-route-id="@Model.LuminaireId"
+       class="btn btn-outline-secondary mb-3">
+
+        &larr; До картки світильника
+
+    </a>
+
+    <h1>Історія конфігурацій</h1>
+
+    <h4>@Model.DeviceCode</h4>
+
+    <p class="text-muted">
+        Поточна назва · @Model.DeviceName
+        @if (replacements.TryGetValue(Model.LuminaireId,out var next)){<span> · @next</span>}
+    </p>
+
+    <div class="alert alert-secondary">
+
+        Попередні конфігурації зберігаються
+        для аналізу історії експлуатації обладнання.
+
+        Часові позначки наведені за часом Києва.
+        Орієнтир, координати, потужність і версія профілю належать періоду.
+        Історичні назви наведено лише за наявності знімка на дату.
+
+    </div>
+
+    <div class="row g-3 mb-4">
+
+        <div class="col-md-4">
+            <div class="card p-3">
+                <small class="text-muted">
+                    Усього конфігурацій
+                </small>
+                <h3>@Model.Items.Count</h3>
+            </div>
+        </div>
+
+        <div class="col-md-4">
+            <div class="card p-3">
+                <small class="text-muted">
+                    Чинні конфігурації
+                </small>
+
+                <h3 class="text-success">
+                    @Model.Items.Count(a =>
+                        a.ValidFrom <= now &&
+                        (a.ValidTo == null || a.ValidTo > now))
+                </h3>
+            </div>
+        </div>
+
+        <div class="col-md-4">
+            <div class="card p-3">
+                <small class="text-muted">
+                    Завершені конфігурації
+                </small>
+
+                <h3 class="text-secondary">
+                    @Model.Items.Count(a =>
+                        a.ValidTo.HasValue &&
+                        a.ValidTo.Value <= now)
+                </h3>
+            </div>
+        </div>
+
+    </div>
+
+    @if (Model.Items.Count == 0)
+    {
+        <div class="alert alert-info">
+            Світильник ще не має історії конфігурацій.
+        </div>
+    }
+
+    @foreach (var item in Model.Items)
+    {
+        var isCurrent =
+            item.ValidFrom <= now &&
+            (item.ValidTo == null || item.ValidTo > now);
+
+        var isFuture = item.ValidFrom > now;
+
+        <div class="card mb-4 @(isCurrent
+             ? "border-success"
+             : "")">
+
+            <div class="card-header">
+
+                <div class="d-flex justify-content-between
+                    align-items-center flex-wrap gap-2">
+
+                    <h5 class="mb-0">
+                        Конфігурація №@item.AssignmentId
+                    </h5>
+
+                    @if (isCurrent)
+                    {
+                        <span class="badge bg-success">
+                            Поточна
+                        </span>
+                    }
+                    else if (isFuture)
+                    {
+                        <span class="badge bg-info text-dark">
+                            Запланована
+                        </span>
+                    }
+                    else
+                    {
+                        <span class="badge bg-secondary">
+                            Історична
+                        </span>
+                    }
+
+                </div>
+
+                <small class="text-muted">
+
+                    @KyivTime.Local(item.ValidFrom).ToString(
+                        "dd.MM.yyyy HH:mm:ss.fff")
+
+                    —
+
+                    @(KyivTime.Local(item.ValidTo)?.ToString(
+                        "dd.MM.yyyy HH:mm:ss.fff")
+                        ?? "Відкритий період")
+
+                </small>
+
+            </div>
+
+            <div class="card-body">
+
+                @if (!isFuture)
+                {
+                    <h5>На початок дії</h5>
+                    <p class="text-break">@item.InitialLabels</p>
+                }
+                <div class="row g-4">
+
+                    <div class="col-lg-6">
+
+                        <h5>Територія · назви зараз</h5>
+
+                        <dl class="row mb-0">
+
+                            <dt class="col-sm-5">Місто</dt>
+                            <dd class="col-sm-7">
+                                @item.CityName
+                            </dd>
+
+                            <dt class="col-sm-5">Вулиця</dt>
+                            <dd class="col-sm-7">
+                                @(item.StreetName ?? "Без вулиці")
+                            </dd>
+
+                            <dt class="col-sm-5">Ділянка</dt>
+                            <dd class="col-sm-7">
+                                @item.ZoneName
+                            </dd>
+
+                            <dt class="col-sm-5">Група</dt>
+                            <dd class="col-sm-7">
+                                @(item.GroupName ?? "Без групи")
+                            </dd>
+
+                            <dt class="col-sm-5">Орієнтир у періоді</dt>
+                            <dd class="col-sm-7">
+                                @(item.AddressHint ?? "Не зазначено")
+                            </dd>
+
+                            <dt class="col-sm-5">Широта</dt>
+                            <dd class="col-sm-7">
+                                @item.Latitude.ToString("0.000000")
+                            </dd>
+
+                            <dt class="col-sm-5">Довгота</dt>
+                            <dd class="col-sm-7">
+                                @item.Longitude.ToString("0.000000")
+                            </dd>
+
+                            <dt class="col-sm-5">
+                                Джерело координат
+                            </dt>
+
+                            <dd class="col-sm-7">
+                                @(item.LocationSource switch
+                                {
+                                    "Simulated" => "Змодельовані",
+                                    "Manual" => "Введені вручну",
+                                    "OpenData" => "Відкриті дані",
+                        _ => AuditText.Title(item.LocationSource)
+                                })
+                            </dd>
+
+                        </dl>
+
+                    </div>
+
+                    <div class="col-lg-6">
+
+                        <h5>Конфігурація обладнання</h5>
+
+                        <dl class="row mb-0">
+
+                            <dt class="col-sm-5">
+                                Контролер
+                            </dt>
+
+                            <dd class="col-sm-7">
+                                @item.ControllerCode · №@item.ControllerId
+                                @if(replacements.TryGetValue(item.ControllerId,out var changed)){<small class="d-block text-muted">@changed</small>}
+                            </dd>
+
+                            <dt class="col-sm-5">
+                                Номінальна потужність
+                            </dt>
+
+                            <dd class="col-sm-7">
+                                @item.RatedPowerW.ToString("0.###") Вт
+                            </dd>
+
+                            <dt class="col-sm-5">
+                                Індивідуальний профіль · назва зараз
+                            </dt>
+
+                            <dd class="col-sm-7">
+                                @(item.IndividualProfileName
+                                    ?? "Не призначено")
+                            </dd>
+
+                            <dt class="col-sm-5">
+                                Ефективний профіль · назва зараз
+                            </dt>
+
+                            <dd class="col-sm-7">
+                                @item.ProfileName · №@item.ProfileId
+                            </dd>
+
+                            <dt class="col-sm-5">
+                                Версія профілю
+                            </dt>
+
+                            <dd class="col-sm-7">
+                                @item.ProfileVersionNumber · ID версії @item.EffectiveProfileVersionId
+                            </dd>
+
+                        </dl>
+
+                    </div>
+
+                </div>
+
+                @if (isCurrent &&
+                     item.ValidTo == null &&
+                     User.IsInRole("Administrator"))
+                {
+                    <hr />
+
+                    <a asp-controller="Assignments"
+                       asp-action="Edit"
+                       asp-route-id="@Model.LuminaireId"
+                       class="btn btn-outline-primary">
+
+                        Редагувати поточну конфігурацію
+
+                    </a>
+                }
+
+            </div>
+
+        </div>
+    }
+
+    <a asp-action="Details"
+       asp-route-id="@Model.LuminaireId"
+       class="btn btn-outline-secondary">
+
+        До картки світильника
+
+    </a>
+
+</div>

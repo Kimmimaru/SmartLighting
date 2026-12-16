@@ -1,0 +1,31 @@
+<div class="modal fade" id="dialog" tabindex="-1" aria-labelledby="dialog-title" aria-describedby="dialog-info">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2 class="modal-title h4" id="dialog-title"></h2>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Закрити"></button>
+            </div>
+            <div class="modal-body">
+                <span class="status mb-3" id="dialog-label"></span>
+                <p id="dialog-info"></p>
+                <div id="dialog-fields"></div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-outline-secondary" id="dismiss" data-bs-dismiss="modal">Скасувати</button>
+                <button type="button" class="btn btn-primary" id="proceed"></button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="review-dialog" tabindex="-1" aria-labelledby="review-title">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2 id="review-title" class="modal-title h5">Перевірка змін</h2>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Закрити"></button>
+            </div>
+            <div class="modal-body" aria-live="polite"></div>
+        </div>
+    </div>
+</div>

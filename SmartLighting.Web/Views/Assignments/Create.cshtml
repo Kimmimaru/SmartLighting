@@ -1,0 +1,454 @@
+﻿@model LuminaireAssignmentFormViewModel
+
+@{
+    var editConflict =
+        ViewData["EditConflict"] is true;
+
+    var startBlocked =
+        ViewData["StartBlocked"] is true;
+
+    ViewData["Title"] = Model.IsEdit
+        ? "Редагування конфігурації"
+        : Model.IsReopen
+            ? "Повторне налаштування світильника"
+            : "Первинна конфігурація світильника";
+}
+
+<div class="container py-4">
+
+    <a asp-controller="Equipment"
+       asp-action="Details"
+       asp-route-id="@Model.LuminaireId"
+       class="btn btn-outline-secondary mb-3">
+
+        &larr; До картки світильника
+
+    </a>
+
+    <h1>@ViewData["Title"]</h1>
+
+    @if (Model.IsReopen)
+    {
+        <div class="alert alert-info">
+
+            Попередні конфігурації світильника
+            залишаються в історії.
+
+            Перевірте запропоновані параметри.
+            Після збереження буде створено
+            новий часовий інтервал.
+
+        </div>
+    }
+
+    @if (Model.IsEdit)
+    {
+        <div class="alert alert-info">
+
+            Редагування конфігурації
+            №@Model.ExpectedAssignmentId.
+
+            Після збереження попередня версія
+            залишиться в історії обладнання.
+
+        </div>
+    }
+
+    <p class="text-muted">
+        Призначення контролера, території
+        та параметрів розташування.
+    </p>
+
+    <div class="card p-3 mb-4">
+
+        <h4>@Model.DeviceCode</h4>
+
+        <div>@Model.DeviceName</div>
+
+        <div class="text-muted">
+
+            Номінальна потужність:
+            @Model.RatedPowerW.ToString("0.###") Вт
+
+        </div>
+
+    </div>
+
+    
+    @if (editConflict)
+    {
+        <div class="alert alert-warning">
+
+            Конфігурація змінилася після відкриття форми.
+
+            <a asp-action="@(Model.IsEdit ? "Edit" : "Create")"
+               asp-route-id="@Model.LuminaireId"
+               class="alert-link" data-conflict="Інший користувач змінив конфігурацію цього світильника після того, як ви відкрили форму. Ваші зміни не збережено, щоб уникнути перезапису актуальної конфігурації. Оновіть дані та продовжте редагування.">
+
+                Оновити дані
+
+            </a>
+
+        </div>
+
+        }
+
+
+    <form asp-controller="Assignments"
+          asp-action="Create"
+          method="post">
+
+        <input asp-for="LuminaireId" type="hidden" />
+        <input asp-for="ExpectedAssignmentId" type="hidden" />
+        <input asp-for="ExpectedClosedAssignmentId" type="hidden" />
+
+        <div asp-validation-summary="All"
+             class="text-danger mb-3">
+        </div>
+
+        <!-- Контролер -->
+
+        <div class="card p-4 mb-3">
+
+            <h4>Контролер обладнання</h4>
+
+            <label asp-for="ControllerId"
+                   class="form-label">
+
+                Контролер
+
+            </label>
+
+            <select asp-for="ControllerId"
+                    asp-items="Model.Controllers"
+                    class="form-select">
+
+                <option value="">
+                    Оберіть контролер
+                </option>
+
+            </select>
+
+            <span asp-validation-for="ControllerId"
+                  class="text-danger">
+            </span>
+
+            <div class="form-text">
+
+                Контролер може бути тимчасово без зв'язку.
+                Тип обладнання повинен відповідати
+                типу світильника.
+
+            </div>
+
+        </div>
+
+        @if (Model.IsEdit)
+        {
+            <div class="card p-4 mb-3">
+
+                <h4>Паспортні характеристики</h4>
+
+                <label asp-for="NewRatedPowerW"
+                       class="form-label">
+
+                    Номінальна потужність, Вт
+
+                </label>
+
+                <input asp-for="NewRatedPowerW"
+                       class="form-control"
+                       inputmode="decimal" />
+
+                <span asp-validation-for="NewRatedPowerW"
+                      class="text-danger">
+                </span>
+
+                <div class="form-text">
+                    Попереднє значення потужності
+                    залишиться в історичній конфігурації.
+                </div>
+
+            </div>
+        }
+
+        <!-- Територіальна конфігурація -->
+
+        <div class="card p-4 mb-3">
+
+            <h4>Розташування</h4>
+
+            <div class="row g-3">
+
+                <div class="col-12">
+
+                    <label asp-for="ZoneId"
+                           class="form-label">
+
+                        Ділянка освітлення
+
+                    </label>
+
+                    <select asp-for="ZoneId"
+                            asp-items="Model.Zones"
+                            class="form-select">
+
+                        <option value="">
+                            Оберіть ділянку
+                        </option>
+
+                    </select>
+
+                    <span asp-validation-for="ZoneId"
+                          class="text-danger">
+                    </span>
+
+                </div>
+
+                <div class="col-12">
+
+                    <label asp-for="GroupId"
+                           class="form-label">
+
+                        Група світильників
+
+                    </label>
+
+                    <select asp-for="GroupId"
+                            asp-items="Model.Groups"
+                            class="form-select">
+
+                        <option value="">
+                            Без групи
+                        </option>
+
+                    </select>
+
+                    <span asp-validation-for="GroupId"
+                          class="text-danger">
+                    </span>
+
+                </div>
+
+                <div class="col-12">
+
+                    <label asp-for="AddressHint"
+                           class="form-label">
+
+                        Адресний орієнтир
+
+                    </label>
+
+                    <input asp-for="AddressHint"
+                           class="form-control"
+                           maxlength="300"
+                           placeholder="Адреса, будинок або орієнтир" />
+
+                </div>
+
+                <div class="col-md-6">
+
+                    <label asp-for="Latitude"
+                           class="form-label">
+
+                        Широта
+
+                    </label>
+
+                    <input asp-for="Latitude"
+                           class="form-control"
+                           inputmode="decimal"
+                           placeholder="50.394068" />
+
+                    <span asp-validation-for="Latitude"
+                          class="text-danger">
+                    </span>
+
+                </div>
+
+                <div class="col-md-6">
+
+                    <label asp-for="Longitude"
+                           class="form-label">
+
+                        Довгота
+
+                    </label>
+
+                    <input asp-for="Longitude"
+                           class="form-control"
+                           inputmode="decimal"
+                           placeholder="30.485900" />
+
+                    <span asp-validation-for="Longitude"
+                          class="text-danger">
+                    </span>
+
+                </div>
+
+                <div class="col-12">
+
+                    <details id="geoPicker" class="mb-3">
+                        <summary>Вибрати точку на карті</summary>
+                        <p class="small my-2">Натисніть на карту, щоб заповнити широту й довготу. Координати збережуться після підтвердження форми.</p>
+                        <div class="alert alert-warning" id="pickWarning" hidden>Вулиці не завантажилися. Введіть координати вручну або відновіть карту. <button type="button" class="btn btn-outline-secondary">Повторити</button></div>
+                        <div id="pickLocation" style="height:300px;background-color:#dae5ef"></div>
+                        <small id="geoMessage"></small>
+                    </details>
+                    <label asp-for="LocationSource"
+                           class="form-label">
+
+                        Джерело координат
+
+                    </label>
+
+                    <select asp-for="LocationSource"
+                            class="form-select">
+
+                        <option value="Simulated">
+                            Змодельовані координати
+                        </option>
+
+                        <option value="Manual">
+                            Введено вручну
+                        </option>
+
+                        <option value="OpenData">
+                            Відкриті географічні дані
+                        </option>
+
+                    </select>
+
+                    <span asp-validation-for="LocationSource"
+                          class="text-danger">
+                    </span>
+
+                </div>
+
+            </div>
+
+        </div>
+
+        <!-- Профіль -->
+        <!-- Профіль -->
+
+        <div class="card p-4 mb-3">
+
+            <h4>Профіль освітлення</h4>
+
+            <label asp-for="IndividualProfileId"
+                   class="form-label">
+
+                Індивідуальний профіль
+
+            </label>
+
+            <select asp-for="IndividualProfileId"
+                    asp-items="Model.Profiles"
+                    class="form-select">
+
+                <option value="">
+                    Автоматичне визначення профілю
+                </option>
+
+            </select>
+
+            <span asp-validation-for="IndividualProfileId"
+                  class="text-danger">
+            </span>
+
+            <div class="alert alert-info mt-3 mb-0">
+
+                Пріоритет визначення профілю:
+
+                <ol class="mb-0">
+                    <li>Індивідуальний профіль світильника.</li>
+                    <li>Профіль групи освітлення.</li>
+                    <li>Профіль за замовчуванням.</li>
+                </ol>
+
+                Сервер автоматично визначає
+                ефективну версію профілю.
+
+            </div>
+
+        </div>
+
+
+        <!-- Аудит -->
+
+        <div class="card p-4 mb-3">
+
+            <h4>Додаткова інформація</h4>
+
+            <label asp-for="Reason"
+                   class="form-label">
+
+                @(Model.IsEdit
+                    ? "Причина зміни конфігурації (обов'язково)"
+                    : Model.IsReopen
+                        ? "Причина повторного налаштування (обов'язково)"
+                        : "Причина створення конфігурації")
+
+            </label>
+
+            <textarea asp-for="Reason"
+                      class="form-control"
+                      maxlength="1000"
+                      rows="3"
+                      placeholder="Вкажіть причину операції"
+                      required="@(Model.IsEdit || Model.IsReopen)">
+            </textarea>
+
+            <span asp-validation-for="Reason"
+                  class="text-danger">
+            </span>
+
+        </div>
+
+        <div class="alert alert-secondary">
+
+            Після збереження буде створено історичну
+            конфігурацію обладнання. Операція не надсилає
+            команду фізичного ввімкнення світильника.
+
+        </div>
+
+        <div class="d-flex flex-wrap gap-2">
+
+            <button type="submit"
+                    class="btn btn-success"
+                    disabled="@(editConflict || startBlocked)">
+
+                @(Model.IsEdit
+                    ? "Зберегти конфігурацію"
+                    : Model.IsReopen
+                        ? "Створити нову конфігурацію"
+                        : "Створити конфігурацію")
+
+            </button>
+
+            <a asp-controller="Equipment"
+               asp-action="Details"
+               asp-route-id="@Model.LuminaireId"
+               class="btn btn-outline-secondary">
+
+                Скасувати
+
+            </a>
+
+        </div>
+
+    </form>
+
+</div>
+
+
+@section Scripts {
+    <link rel="stylesheet" href="~/lib/leaflet/leaflet.css"/>
+    <script src="~/lib/leaflet/leaflet.js"></script>
+    <script src="~/js/streets.js" asp-append-version="true"></script>
+    <script src="~/js/pick-location.js" asp-append-version="true"></script>
+    <partial name="_ValidationScriptsPartial" />
+}
+

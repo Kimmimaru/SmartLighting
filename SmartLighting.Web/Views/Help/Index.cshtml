@@ -1,0 +1,22 @@
+@model IReadOnlyList<string>
+@{
+    ViewData["Title"] = "Довідка";
+    var nav = new Navigation(User);
+}
+@section Styles {
+    <link rel="stylesheet" href="~/css/help.css" asp-append-version="true" />
+}
+<div class="help-page">
+    <div class="page-head">
+        <h1>Довідка</h1>
+        @if (!string.IsNullOrEmpty(nav.Roles))
+        {
+            <span class="pill neutral">@nav.Roles</span>
+        }
+    </div>
+    <p class="text-muted">Виберіть тему, щоб переглянути послідовність дій та обмеження.</p>
+    @foreach (var sectionName in Model)
+    {
+        <partial name="@sectionName" />
+    }
+</div>

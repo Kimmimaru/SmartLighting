@@ -1,0 +1,63 @@
+<Window x:Class="SmartLighting.Simulator.MainWindow"
+ xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+ xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+ Title="SmartLighting  ·  Віртуальна вулиця" Width="1120" Height="795" MinWidth="840" MinHeight="670"
+ Background="#F2F5FA" FontFamily="Segoe UI" FontSize="14">
+ <Window.Resources>
+  <Style TargetType="Button">
+   <Setter Property="Background" Value="White"/><Setter Property="Padding" Value="13,7"/>
+   <Setter Property="BorderBrush" Value="#C2D0E2"/><Setter Property="Margin" Value="0,2,8,2"/>
+   <Setter Property="Cursor" Value="Hand"/>
+  </Style>
+  <Style TargetType="CheckBox"><Setter Property="Margin" Value="0,7,20,7"/></Style>
+ </Window.Resources>
+ <DockPanel>
+  <Border DockPanel.Dock="Top" Background="#10233E" Padding="22,14">
+   <DockPanel>
+    <TextBlock DockPanel.Dock="Left" Foreground="#FFD45B" FontSize="22" FontWeight="Bold" Text="SmartLighting   "/>
+    <TextBlock DockPanel.Dock="Right" Name="Connection" VerticalAlignment="Center" Foreground="White" Text="Автономна симуляція"/>
+   </DockPanel>
+  </Border>
+  <WrapPanel DockPanel.Dock="Top" Margin="20,14,12,6">
+   <TextBlock Text="Адреса " VerticalAlignment="Center"/>
+   <TextBox Name="Url" Text="https://localhost:7163" Width="185" VerticalContentAlignment="Center" Padding="4"/>
+   <TextBlock Text="   № контролера " VerticalAlignment="Center"/>
+   <TextBox Name="Number" Width="62" VerticalContentAlignment="Center" Padding="4"/>
+   <TextBlock Text="   Ключ " VerticalAlignment="Center"/>
+   <PasswordBox Name="Key" Width="155" VerticalContentAlignment="Center" Margin="0,0,9,0"/>
+   <Button Content="Під’єднати" Click="Connect"/>
+   <Button Content="Автономний режим" Click="Demo"/>
+  </WrapPanel>
+  <WrapPanel DockPanel.Dock="Top" Margin="20,7,12,0">
+   <Button Content="День" Click="Day"/><Button Content="Сутінки" Click="Dusk"/><Button Content="Ніч" Click="Night"/>
+   <Slider Name="Hour" Width="200" Minimum="0" Maximum="1439" Value="1320" VerticalAlignment="Center" Margin="8,0,12,0"/>
+   <TextBlock Name="Clock" Width="145" VerticalAlignment="Center" FontWeight="SemiBold" />
+   <CheckBox Name="Cycle" Content="Зміна доби" VerticalAlignment="Center"/>
+   <Button Content="Автомобіль" Click="Car" Background="#FFDA65"/>
+   <Button Content="Пішохід" Click="Walker" Background="#FFDA65"/>
+  </WrapPanel>
+  <WrapPanel DockPanel.Dock="Top" Margin="20,3,12,0">
+   <CheckBox Name="OverrideLux" Content="Задати зовнішню освітленість вручну"/>
+   <Slider Name="LuxInput" Width="220" Minimum="0" Maximum="150" Value="40" IsSnapToTickEnabled="True"
+           TickFrequency="1" VerticalAlignment="Center" IsEnabled="{Binding IsChecked, ElementName=OverrideLux}"/>
+   <TextBlock Text="   0 – 150 лк" Foreground="#475D78" VerticalAlignment="Center"/>
+  </WrapPanel>
+  <WrapPanel DockPanel.Dock="Top" Margin="20,8,12,2">
+   <ComboBox Name="Zones" Width="224" VerticalContentAlignment="Center" SelectionChanged="ChooseZone" Margin="0,0,10,0"/>
+   <ComboBox Name="Selection" Width="175" VerticalContentAlignment="Center" SelectionChanged="ChooseLamp" Margin="0,0,15,0"/>
+   <CheckBox Content="Відмова лампи" Name="Fault" Click="ToggleFault"/>
+   <CheckBox Content="Збій датчика" Name="Broken" Click="ToggleFault"/>
+   <CheckBox Content="Перервати зв’язок" Name="Offline"/>
+  </WrapPanel>
+  <Border DockPanel.Dock="Bottom" Background="White" Padding="20,12" Margin="0,6,0,0">
+   <StackPanel>
+    <TextBlock FontWeight="SemiBold" Name="SelectedInfo" TextWrapping="Wrap"/>
+    <TextBlock Foreground="#47617A" TextWrapping="Wrap" Margin="0,4,0,6" Text="Натисніть ліхтар або виберіть код. Годинник змінює умови сцени. Витримка порогів і затримка після руху відлічуються у справжніх секундах."/>
+    <ListBox Name="Log" Height="79" BorderThickness="0" FontSize="13" Foreground="#35516D"/>
+   </StackPanel>
+  </Border>
+  <Viewbox Margin="16,4" Stretch="Uniform">
+   <Canvas Name="Street" Width="1060" Height="365" ClipToBounds="True" Background="#142840"/>
+  </Viewbox>
+ </DockPanel>
+</Window>

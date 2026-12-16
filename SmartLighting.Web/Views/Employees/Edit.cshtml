@@ -1,0 +1,132 @@
+﻿@model SmartLighting.Web.Models.EditEmployeeViewModel
+
+@inject SmartLighting.Infrastructure.Lighting.LiveService Live
+@{
+    ViewData["Title"] = "Редагування працівника";
+}
+
+<div class="container py-4" style="max-width: 750px;">
+
+    <h1 class="mb-4">Редагування працівника</h1>
+
+    <form data-passport asp-action="Edit"
+          asp-route-id="@Model.Id"
+          method="post">
+
+        <input asp-for="Id" type="hidden" />
+        <input asp-for="ConcurrencyStamp" type="hidden" />
+
+        <div asp-validation-summary="All"
+             class="text-danger mb-3"></div>
+
+        <div class="card p-4 mb-3">
+
+            <h4 class="mb-3">Персональні дані</h4>
+
+            <div class="mb-3">
+                <label asp-for="LastName"
+                       class="form-label"></label>
+
+                <input asp-for="LastName"
+                       class="form-control" />
+            </div>
+
+            <div class="mb-3">
+                <label asp-for="FirstName"
+                       class="form-label"></label>
+
+                <input asp-for="FirstName"
+                       class="form-control" />
+            </div>
+
+            <div class="mb-3">
+                <label asp-for="MiddleName"
+                       class="form-label"></label>
+
+                <input asp-for="MiddleName"
+                       class="form-control" />
+            </div>
+
+            <div>
+                <label asp-for="Email"
+                       class="form-label"></label>
+
+                <input asp-for="Email"
+                       class="form-control" />
+            </div>
+
+        </div>
+
+        <div class="card p-4 mb-3">
+
+            <h4 class="mb-3">Ролі працівника</h4>
+
+            @foreach (var role in
+                SmartLighting.Web.Models.CreateEmployeeViewModel.AvailableRoles)
+            {
+                <div class="form-check mb-2">
+
+                    <input type="checkbox"
+                           name="Roles"
+                           value="@role"
+                           id="role-@role"
+                           checked="@(Model.Roles.Contains(role))"
+                           class="form-check-input" />
+
+                    <label for="role-@role"
+                           class="form-check-label">
+
+                        @(role switch
+                        {
+                            "Administrator" => "Адміністратор",
+                            "Dispatcher" => "Диспетчер",
+                            "Technician" => "Технічний працівник",
+                            _ => role
+                        })
+
+                    </label>
+                </div>
+            }
+
+        </div>
+
+        <div class="card p-4 mb-4">
+
+            <h4 class="mb-3">Стан облікового запису</h4>
+
+            <div class="form-check">
+
+                <input asp-for="IsActive"
+                       class="form-check-input" />
+
+                <label asp-for="IsActive"
+                       class="form-check-label"></label>
+
+            </div>
+
+            <div class="form-text mt-2">
+                Деактивований працівник не зможе
+                увійти до системи. Історія його дій
+                залишиться в базі даних.
+            </div>
+
+        </div>
+
+        @if(ViewData["Inactive"] is true && await Live.IsTest())
+        {
+            <a class="btn btn-outline-danger" data-plan asp-controller="Removal" asp-action="Preview"
+               asp-route-kind="Employee" asp-route-id="@Model.Id">Видалити назавжди</a>
+        }
+        <button type="submit"
+                class="btn btn-primary">
+            Зберегти зміни
+        </button>
+
+        <a asp-action="Index"
+           class="btn btn-outline-secondary">
+            Скасувати
+        </a>
+
+    </form>
+
+</div>

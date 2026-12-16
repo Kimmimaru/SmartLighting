@@ -1,0 +1,7 @@
+@model string
+@{ ViewData["Title"] = "Запит не виконано"; }
+<section class="card p-4">
+    <h1>@Context.Response.StatusCode · Запит не виконано</h1>
+    <p>@Model</p>
+    <div><a class="btn btn-primary" asp-action="Index" data-conflict="@(Context.Response.StatusCode==409? Model:null)">Повернутися до списку</a></div>
+</section>

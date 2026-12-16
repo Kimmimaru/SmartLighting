@@ -1,0 +1,14 @@
+@model SmartLighting.Application.Cascades.Catalog
+@{ViewData["Title"]="Відновлення"; var op=Model.Operations.FirstOrDefault();}
+<section class="paper p-3" data-review>
+    <h2>Відновлення · @Model.Roots.Single().Name</h2>
+    @if(op?.Owner is {} owner)
+    {
+        <p>Запис деактивовано разом з об’єктом «@owner» за операцією №@op.Id від @KyivTime.Local(op.At).ToString("dd.MM.yyyy HH:mm").</p>
+        @if(op.Removed){<p>Учасника видалено назавжди. Відновити весь склад неможливо.</p>}
+        else {<a data-plan asp-action="Preview" asp-route-kind="@owner.Kind" asp-route-id="@owner.Id" asp-route-mode="Restore"
+             asp-route-sourceId="@op.Id">Перейти до початкового об’єкта</a>}
+    }
+    else {<p>Не знайдено підтвердженої деактивації. Перевірте історію змін і замін обладнання.</p>}
+    <a class="btn btn-outline-secondary" data-close-plan asp-action="Index">Закрити</a>
+</section>

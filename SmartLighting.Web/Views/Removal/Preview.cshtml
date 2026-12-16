@@ -1,0 +1,22 @@
+@using SmartLighting.Application.Cascades
+@model SmartLighting.Infrastructure.Cascades.RemovalPlan
+@{
+    ViewData["Title"]="Остаточне видалення";
+    string Title(string k)=>k=="Employee"?"Працівник":new Target(k,1).Title;
+}
+<section data-review class="paper p-3">
+    <h2>Видалити назавжди · @Title(Model.Kind) «@Model.Items.FirstOrDefault()?.Name»?</h2>
+    @if(ViewData["Changed"] is true){<p class="alert alert-warning" role="alert">Конфлікт 409. Операцію не виконано. Перевірте оновлений склад та підтвердьте дію заново.</p>}
+    <p>Склад з усіма дочірніми записами, включно з раніше деактивованими</p>
+    @foreach(var g in Model.Items.GroupBy(x=>x.Kind)){<div>@Title(g.Key) — @g.Count()</div>}
+    <details class="my-2"><summary>Показати деталі</summary>
+        @foreach(var i in Model.Items){<div>@Title(i.Kind) №@i.Id · @i.Name</div>}
+    </details>
+    @foreach(var x in Model.Kept){<div>Без змін · @x</div>}
+    @foreach(var op in Model.Operations){
+        <p class="alert alert-warning">Після видалення відновити склад за операцією №@op.Id від @KyivTime.Local(op.At).ToString("dd.MM.yyyy HH:mm:ss") за Києвом буде неможливо.</p>
+    }
+    @foreach(var x in Model.Blockers){<p role="alert" class="alert alert-danger">Видалення заблоковано. @x</p>}
+    @if(Model.Blockers.Count==0){<p class="mt-3">Записи буде остаточно вилучено з бази даних. Журнал аудиту збережеться.</p>}
+    @await Html.PartialAsync("_PlanForm",(Model.Kind,Model.Id,Model.Stamp,"Видалити назавжди",(string?)null,(long?)null,Model.Blockers.Count!=0))
+</section>

@@ -1,0 +1,32 @@
+@{
+    var action = ViewContext.RouteData.Values["action"]?.ToString();
+    var admin = User.IsInRole("Administrator");
+}
+<div class="page-head">
+    <h1>Обладнання</h1>
+    @if(admin)
+    {
+        <div class="actions">
+            <div class="dropdown">
+                <button class="btn btn-outline-secondary dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false">Інші дії</button>
+                <div class="dropdown-menu">
+                    <a class="dropdown-item" asp-controller="Cascade" asp-action="Index">Активність та історія</a>
+                </div>
+            </div>
+            @if(action=="Index")
+            { <a class="btn btn-primary" asp-controller="EquipmentAdmin" asp-action="Edit" asp-route-deviceType="2">＋ Додати світильник</a> }
+            @if(action=="Devices")
+            {
+                <a data-for-panel="controllers" class="btn btn-primary" asp-controller="EquipmentAdmin" asp-action="Edit" asp-route-deviceType="1">＋ Додати контролер</a>
+                <a data-for-panel="sensors" class="btn btn-primary" asp-controller="EquipmentAdmin" asp-action="Edit" asp-route-deviceType="3">＋ Додати датчик</a>
+            }
+        </div>
+    }
+</div>
+<nav class="tabs" aria-label="Обладнання">
+    <a asp-controller="Equipment" asp-action="Index" aria-current="@(action=="Index"?"page":null)">Світильники</a>
+    <a href="@(action=="Devices"?"#controllers":Url.Action("Devices","Equipment")+"#controllers")">Контролери</a>
+    <a href="@(action=="Devices"?"#sensors":Url.Action("Devices","Equipment")+"#sensors")">Датчики</a>
+    @if(admin)
+    { <a asp-controller="Operations" asp-action="Keys" aria-current="@(action is "Key" or "Keys"?"page":null)">Ключі контролерів</a> }
+</nav>

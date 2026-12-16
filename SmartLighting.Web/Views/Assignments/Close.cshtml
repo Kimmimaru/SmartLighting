@@ -1,0 +1,223 @@
+﻿@model CloseLuminaireAssignmentViewModel
+
+@{
+    ViewData["Title"] = "Завершення конфігурації";
+
+    var editConflict =
+        ViewData["EditConflict"] is true;
+}
+
+<div class="container py-4">
+
+    <a asp-controller="Equipment"
+       asp-action="Details"
+       asp-route-id="@Model.LuminaireId"
+       class="btn btn-outline-secondary mb-3">
+
+        &larr; До картки світильника
+
+    </a>
+
+    <h1>Завершення конфігурації</h1>
+
+    <p class="text-muted">
+        @Model.DeviceCode — @Model.DeviceName
+    </p>
+
+    @if (TempData["AssignmentError"] is string error)
+    {
+        <div class="alert alert-danger">
+            @error
+        </div>
+    }
+
+    @if (editConflict)
+    {
+        <div class="alert alert-warning">
+
+            <strong>Конфігурація змінилася.</strong>
+
+            Оновіть дані перед продовженням.
+
+            <a asp-action="Close"
+               asp-route-id="@Model.LuminaireId"
+               class="alert-link" data-conflict="Конфігурація змінилася. Оновіть дані та перевірте залежності.">
+
+                Оновити дані
+
+            </a>
+
+        </div>
+    }
+
+    <div class="card p-4 mb-3">
+
+        <h4>Конфігурація №@Model.AssignmentId</h4>
+
+        <dl class="row mb-0">
+
+            <dt class="col-sm-5">Контролер</dt>
+            <dd class="col-sm-7">
+                @Model.ControllerCode
+            </dd>
+
+            <dt class="col-sm-5">Ділянка</dt>
+            <dd class="col-sm-7">
+                @Model.ZoneName
+            </dd>
+
+            <dt class="col-sm-5">Початок дії (Київ)</dt>
+            <dd class="col-sm-7">
+                @KyivTime.Local(Model.ValidFrom).ToString(
+                    "dd.MM.yyyy HH:mm:ss.fff")
+            </dd>
+
+        </dl>
+
+    </div>
+
+    <div class="card p-4 mb-3">
+
+        <h4>Перевірка залежностей</h4>
+
+        @if (Model.CanClose)
+        {
+            <div class="alert alert-success mb-0">
+
+                Залежностей, які перешкоджають
+                завершенню конфігурації, не виявлено.
+
+            </div>
+        }
+        else
+        {
+            <div class="alert alert-warning">
+
+                <strong>
+                    Завершення конфігурації заблоковано.
+                </strong>
+
+                <ul class="mb-0 mt-2">
+                    @foreach (var blocker in Model.Blockers)
+                    {
+                        <li>@blocker</li>
+                    }
+                </ul>
+
+            </div>
+        }
+
+        @if (Model.ConnectedSensors.Count > 0)
+        {
+            <h6>
+                Незавершені прив'язки датчиків
+                (@Model.ConnectedSensors.Count)
+            </h6>
+
+            <ul>
+                @foreach (var sensor in
+                    Model.ConnectedSensors)
+                {
+                    <li>@sensor</li>
+                }
+            </ul>
+
+            <a asp-controller="Equipment"
+               asp-action="Devices"
+               asp-route-luminaireId="@Model.LuminaireId"
+               asp-fragment="sensors"
+               class="btn btn-outline-primary">
+
+                Перейти до датчиків
+
+            </a>
+        }
+
+    </div>
+
+    <div class="alert alert-secondary">
+
+        Після завершення конфігурації:
+
+        <ul class="mb-0 mt-2">
+            <li>
+                Світильник залишиться зареєстрованим.
+            </li>
+            <li>
+                Попередня конфігурація та історія
+                експлуатації будуть збережені.
+            </li>
+            <li>
+                Можна буде створити нову конфігурацію.
+            </li>
+            <li>
+                Фізична команда вимкнення
+                освітлення не надсилається.
+            </li>
+        </ul>
+
+    </div>
+
+    <form asp-action="Close" method="post">
+
+        <input asp-for="LuminaireId"
+               type="hidden" />
+
+        <input asp-for="ExpectedAssignmentId"
+               type="hidden" />
+
+        <div asp-validation-summary="All"
+             class="text-danger mb-3">
+        </div>
+
+        <div class="card p-4 mb-3">
+
+            <label asp-for="Reason"
+                   class="form-label">
+
+                Причина завершення конфігурації
+
+            </label>
+
+            <textarea asp-for="Reason"
+                      class="form-control"
+                      maxlength="1000"
+                      rows="3"
+                      required
+                      placeholder="Наприклад, демонтаж або перенесення">
+            </textarea>
+
+            <span asp-validation-for="Reason"
+                  class="text-danger">
+            </span>
+
+        </div>
+
+        <div class="d-flex flex-wrap gap-2">
+
+            <button type="submit"
+                    class="btn btn-danger"
+                    disabled="@(!Model.CanClose || editConflict)">
+
+                Підтвердити завершення
+
+            </button>
+
+            <a asp-controller="Equipment"
+               asp-action="Details"
+               asp-route-id="@Model.LuminaireId"
+               class="btn btn-outline-secondary">
+
+                Скасувати
+
+            </a>
+
+        </div>
+
+    </form>
+
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

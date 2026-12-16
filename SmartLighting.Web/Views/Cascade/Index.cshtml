@@ -1,0 +1,38 @@
+@model SmartLighting.Application.Cascades.Catalog
+@{ ViewData["Title"]="Активність та історія"; }
+<h1>@ViewData["Title"]</h1>
+@if(ViewData["Selected"] is true)
+{
+    var item=Model.Roots.Single();
+    <h2 class="h4">@item.Key · @item.Name</h2>
+    @await Html.PartialAsync("_Activity",(item.Key.Kind,item.Key.Id,item.Active))
+    <h3 class="h5">Попередні деактивації</h3>
+    @foreach(var op in Model.Operations)
+    {
+        <p>№@op.Id · @KyivTime.Local(op.At).ToString("dd.MM.yyyy HH:mm:ss") · @op.Owner
+        @if(op.Removed){<strong>Відновлення неможливе. Частину складу видалено.</strong>}
+        else { <a asp-action="Preview" asp-route-kind="@op.Owner?.Kind" asp-route-id="@op.Owner?.Id"
+            asp-route-mode="Restore" asp-route-sourceId="@op.Id">Переглянути склад</a> }
+        </p>
+    }
+    <a asp-action="Index" asp-route-id="">До списку об’єктів</a>
+}
+else
+{
+    <p>Виберіть об’єкт для перегляду змін.</p>
+    @foreach (var group in Model.Roots.GroupBy(i => i.Key.Title))
+    {
+        <details class="border rounded mb-2 p-3">
+            <summary class="fw-semibold">@group.Key (@group.Count())</summary>
+            <ul class="list-group list-group-flush" data-catalog>
+            @foreach (var i in group)
+            {
+                <li class="list-group-item"><a asp-action="Index" asp-route-kind="@i.Key.Kind"
+                    asp-route-id="@i.Key.Id">№@i.Key.Id · @i.Name</a>
+                    @if (!i.Active) { <span class="badge bg-secondary">Неактивний</span> }
+                </li>
+            }
+            </ul>
+        </details>
+    }
+}
