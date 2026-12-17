@@ -75,8 +75,12 @@ id_ed25519*
 DataProtection-Keys/
 key-*.xml
 
-# Database files, exports with data and backups.
-# Only the reviewed schema export belongs in the baseline.
+# Keep local SQL scripts, database files, exports and backups private.
+/[Dd]atabase/
+/[Ee]xports/
+*.csv
+*.sql.*
+*.sqlproj.user
 *.mdf
 *.ndf
 *.ldf
@@ -96,7 +100,6 @@ key-*.xml
 *.bacpac
 *.dacpac
 *.sql
-!/docs/SmartLightingDb_Schema_2026-12-13.sql
 [Bb]ackup/
 [Bb]ackups/
 *.zip
@@ -104,6 +107,17 @@ key-*.xml
 *.7z
 *.tar
 *.gz
+
+# Local automated checks, fixtures, run records and temporary environments
+/[Tt]ests/
+/SmartLighting.*Checks/
+/SmartLighting.*Tests/
+/SmartLighting.K9/
+/K9_*/
+/K9*.md
+/K9*.txt
+/.codex/
+/[Cc]overage/
 
 # Logs, diagnostic captures and browser/test state
 [Ll]ogs/
